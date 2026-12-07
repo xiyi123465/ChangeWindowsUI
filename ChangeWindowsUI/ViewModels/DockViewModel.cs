@@ -3,6 +3,7 @@ using System.Globalization;
 using ChangeWindowsUI.Core.Apps;
 using ChangeWindowsUI.Core.Docking;
 using ChangeWindowsUI.Core.Models;
+using ChangeWindowsUI.Core.Runtime;
 using ChangeWindowsUI.Core.Services;
 using ChangeWindowsUI.Services;
 using Microsoft.UI.Dispatching;
@@ -46,7 +47,7 @@ public sealed class DockViewModel : IDisposable
         _dispatcherQueue = dispatcherQueue;
 
         _refreshTimer = dispatcherQueue.CreateTimer();
-        _refreshTimer.Interval = TimeSpan.FromMilliseconds(100);
+        _refreshTimer.Interval = TimeSpan.FromMilliseconds(200);
         _refreshTimer.IsRepeating = false;
         _refreshTimer.Tick += (_, _) => _ = RefreshWindowsAsync();
 
@@ -302,11 +303,17 @@ public sealed class DockViewModel : IDisposable
                 refreshedItems.Add(item);
             }
 
-            Items.Clear();
+            var existingIds = Items.Select(item => item.Id).ToArray();
+            var desiredIds = refreshedItems.Select(item => item.Id).ToArray();
 
-            foreach (var item in refreshedItems)
+            if (DockCollectionUpdatePolicy.RequiresReset(existingIds, desiredIds))
             {
-                Items.Add(item);
+                Items.Clear();
+
+                foreach (var item in refreshedItems)
+                {
+                    Items.Add(item);
+                }
             }
         }
         finally

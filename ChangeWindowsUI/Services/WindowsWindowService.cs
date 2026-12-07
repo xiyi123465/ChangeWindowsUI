@@ -2,6 +2,7 @@ using System.Text;
 using System.Runtime.InteropServices;
 using ChangeWindowsUI.Core.Layout;
 using ChangeWindowsUI.Core.Models;
+using ChangeWindowsUI.Core.Runtime;
 using ChangeWindowsUI.Core.Services;
 using ChangeWindowsUI.Interop;
 
@@ -240,7 +241,18 @@ internal sealed class WindowsWindowService : IWindowService
         uint eventThread,
         uint eventTime)
     {
-        if (eventType == NativeMethods.EventSystemForeground && windowHandle != nint.Zero)
+        var isForegroundEvent = eventType == NativeMethods.EventSystemForeground;
+
+        if (!DockWindowEventFilter.ShouldRefresh(
+            isForegroundEvent,
+            objectId,
+            childId,
+            windowHandle))
+        {
+            return;
+        }
+
+        if (isForegroundEvent)
         {
             lock (_activationSequences)
             {
