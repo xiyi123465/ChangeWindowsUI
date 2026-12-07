@@ -9,14 +9,20 @@
     Title="ChangeWindowsUI Dock"
     mc:Ignorable="d">
 
+    <Window.SystemBackdrop>
+        <DesktopAcrylicBackdrop />
+    </Window.SystemBackdrop>
+
     <Grid
         x:Name="RootGrid"
-        Padding="4"
+        Background="Transparent"
         PointerExited="OnDockPointerExited">
         <Grid.Resources>
             <Style x:Key="DockButtonStyle" TargetType="Button">
                 <Setter Property="Padding" Value="0" />
-                <Setter Property="Margin" Value="2,0" />
+                <Setter Property="Margin" Value="0" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="MinHeight" Value="0" />
                 <Setter Property="Background" Value="Transparent" />
                 <Setter Property="BorderThickness" Value="0" />
                 <Setter Property="CornerRadius" Value="14" />
@@ -27,17 +33,13 @@
 
         <Border
             x:Name="DockSurface"
-            Padding="12,7"
-            Background="{ThemeResource AcrylicBackgroundFillColorDefaultBrush}"
-            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+            Padding="12,8"
+            Background="{ThemeResource DockSurfaceOverlayBrush}"
+            BorderBrush="{ThemeResource DockBorderBrush}"
             BorderThickness="1"
-            CornerRadius="24"
-            Translation="0,0,16">
-            <Border.Shadow>
-                <ThemeShadow />
-            </Border.Shadow>
+            CornerRadius="22">
 
-            <StackPanel Orientation="Horizontal" Spacing="2">
+            <StackPanel Orientation="Horizontal" Spacing="0">
                 <ItemsControl
                     x:Name="DockItems"
                     ItemsSource="{x:Bind ViewModel.Items, Mode=OneWay}"
@@ -76,24 +78,34 @@
                                     <Border
                                         Width="{x:Bind IconSize, Mode=OneWay}"
                                         Height="{x:Bind IconSize, Mode=OneWay}"
-                                        Background="{ThemeResource AccentFillColorDefaultBrush}"
+                                        Background="{ThemeResource DockIconFallbackBrush}"
+                                        BorderBrush="{ThemeResource DockIconFallbackStrokeBrush}"
+                                        BorderThickness="1"
                                         CornerRadius="12"
                                         Visibility="{x:Bind FallbackVisibility, Mode=OneWay}">
-                                        <TextBlock
-                                            HorizontalAlignment="Center"
-                                            VerticalAlignment="Center"
-                                            FontSize="22"
-                                            FontWeight="SemiBold"
-                                            Foreground="White"
-                                            Text="{x:Bind Initial, Mode=OneWay}" />
+                                        <Grid>
+                                            <FontIcon
+                                                FontSize="{x:Bind FallbackFontSize, Mode=OneWay}"
+                                                Foreground="{ThemeResource DockUtilityForegroundBrush}"
+                                                Glyph="{x:Bind FallbackGlyph, Mode=OneWay}"
+                                                Visibility="{x:Bind GlyphVisibility, Mode=OneWay}" />
+                                            <TextBlock
+                                                HorizontalAlignment="Center"
+                                                VerticalAlignment="Center"
+                                                FontSize="{x:Bind FallbackFontSize, Mode=OneWay}"
+                                                FontWeight="SemiBold"
+                                                Foreground="{ThemeResource DockUtilityForegroundBrush}"
+                                                Text="{x:Bind Initial, Mode=OneWay}"
+                                                Visibility="{x:Bind InitialVisibility, Mode=OneWay}" />
+                                        </Grid>
                                     </Border>
                                     <Ellipse
-                                        Width="5"
-                                        Height="5"
-                                        Margin="0,0,0,1"
+                                        Width="3"
+                                        Height="3"
+                                        Margin="0,0,0,2"
                                         HorizontalAlignment="Center"
                                         VerticalAlignment="Bottom"
-                                        Fill="{ThemeResource AccentFillColorDefaultBrush}"
+                                        Fill="{ThemeResource DockRunningIndicatorBrush}"
                                         Visibility="{x:Bind RunningVisibility, Mode=OneWay}" />
                                 </Grid>
                             </Button>
@@ -103,21 +115,24 @@
 
                 <Rectangle
                     Width="1"
-                    Height="32"
-                    Margin="8,0"
+                    Height="24"
+                    Margin="10,0"
                     VerticalAlignment="Center"
-                    Fill="#35FFFFFF" />
+                    Fill="{ThemeResource DockBorderBrush}" />
 
                 <Button
-                    Width="42"
-                    Height="42"
+                    Width="36"
+                    Height="36"
                     VerticalAlignment="Center"
                     Background="Transparent"
                     BorderThickness="0"
                     Click="OnAddAppClick"
                     CornerRadius="12"
                     ToolTipService.ToolTip="添加应用">
-                    <FontIcon FontSize="18" Glyph="&#xE710;" />
+                    <FontIcon
+                        FontSize="16"
+                        Foreground="{ThemeResource DockUtilityForegroundBrush}"
+                        Glyph="&#xE710;" />
                 </Button>
             </StackPanel>
         </Border>

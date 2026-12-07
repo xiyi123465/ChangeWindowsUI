@@ -1,7 +1,9 @@
 using System.Numerics;
+using ChangeWindowsUI.Core.Layout;
 using ChangeWindowsUI.Core.Models;
 using ChangeWindowsUI.Core.Services;
 using ChangeWindowsUI.Interop;
+using ChangeWindowsUI.Services;
 using ChangeWindowsUI.ViewModels;
 using Microsoft.UI;
 using Microsoft.UI.Composition;
@@ -26,8 +28,8 @@ internal sealed partial class DockWindow : Window
     private DockItemViewModel? _activeDragItem;
     private readonly DispatcherQueueTimer _visibilityTimer;
     private bool _windowHidden;
-    private bool _onboardingShown;
     private DateTimeOffset _forceVisibleUntil;
+    private bool? _lastFullscreenState;
 
     internal DockWindow(DockViewModel viewModel, IWindowService windowService)
     {
@@ -57,6 +59,8 @@ internal sealed partial class DockWindow : Window
         _windowHidden = false;
         AppWindow.Show(false);
         PositionDock();
+        var windowHandle = WindowNative.GetWindowHandle(this);
+        AppLog.Write("dock-visible", NativeMethods.IsWindowVisible(windowHandle).ToString());
     }
 
     private void ConfigureWindow()
@@ -82,16 +86,10 @@ internal sealed partial class DockWindow : Window
         AppWindow.IsShownInSwitchers = false;
     }
 
-    private async void OnRootLoaded(object sender, RoutedEventArgs eventArgs)
+    private void OnRootLoaded(object sender, RoutedEventArgs eventArgs)
     {
         PositionDock();
         UpdateDockPanelSpacing();
-
-        if (!_onboardingShown && !ViewModel.Settings.HasCompletedFirstRun)
-        {
-            _onboardingShown = true;
-            await ShowFirstRunPromptAsync();
-        }
     }
 
     private void OnSettingsChanged(object? sender, EventArgs eventArgs)
@@ -129,16 +127,43 @@ internal sealed partial class DockWindow : Window
             AppWindow.Id,
             DisplayAreaFallback.Primary);
         var scale = RootGrid.XamlRoot.RasterizationScale;
-        var itemWidth = ViewModel.Settings.IconSize + 18 + ViewModel.Settings.ItemSpacing;
-        var desiredWidth = 94 + Math.Max(1, ViewModel.Items.Count) * itemWidth;
+        var metrics = DockLayoutMetrics.Calculate(
+            ViewModel.Items.Count,
+            ViewModel.Settings.IconSize,
+            ViewModel.Settings.ItemSpacing);
         var width = Math.Min(
-            (int)Math.Max(420 * scale, desiredWidth * scale),
-            displayArea.WorkArea.Width);
-        var height = (int)((ViewModel.Settings.IconSize + 50) * scale);
+            Math.Max((int)(220 * scale), (int)(metrics.Width * scale)),
+            displayArea.WorkArea.Width - (int)(24 * scale));
+        var height = (int)(metrics.Height * scale);
+        var bottomGap = (int)(12 * scale);
         var left = displayArea.WorkArea.X + (displayArea.WorkArea.Width - width) / 2;
-        var top = displayArea.WorkArea.Y + displayArea.WorkArea.Height - height;
+        var top = displayArea.WorkArea.Y
+            + displayArea.WorkArea.Height
+            - height
+            - bottomGap;
 
         AppWindow.MoveAndResize(new RectInt32(left, top, width, height));
+        AppLog.Write(
+            "dock-position",
+            $"left={left},top={top},width={width},height={height},scale={scale},work={displayArea.WorkArea}");
+        ApplyPillRegion(width, height, (int)(22 * scale));
+    }
+
+    private void ApplyPillRegion(int width, int height, int radius)
+    {
+        var windowHandle = WindowNative.GetWindowHandle(this);
+        var region = NativeMethods.CreateRoundRectRgn(
+            0,
+            0,
+            width + 1,
+            height + 1,
+            radius * 2,
+            radius * 2);
+
+        if (region != nint.Zero)
+        {
+            NativeMethods.SetWindowRgn(windowHandle, region, true);
+        }
     }
 
     private void UpdateVisibility()
@@ -156,6 +181,13 @@ internal sealed partial class DockWindow : Window
         }
 
         var fullscreen = WindowService.IsForegroundWindowFullscreen();
+
+        if (_lastFullscreenState != fullscreen)
+        {
+            _lastFullscreenState = fullscreen;
+            AppLog.Write("dock-fullscreen-state", fullscreen.ToString());
+        }
+
         var requiresEdgeReveal = ViewModel.Settings.DockAutoHide || fullscreen;
         var nearBottom = IsCursorNearPrimaryBottom();
 
@@ -262,26 +294,6 @@ internal sealed partial class DockWindow : Window
         Activate();
         await dialog.ShowAsync();
         searchTimer.Stop();
-    }
-
-    private async Task ShowFirstRunPromptAsync()
-    {
-        var dialog = new ContentDialog
-        {
-            XamlRoot = RootGrid.XamlRoot,
-            Title = "启用 Windows 11 Dock",
-            Content = "是否让 Dock 常驻，并自动隐藏 Windows 原生任务栏？任务栏设置只会在你确认后修改，退出应用时会恢复。",
-            PrimaryButtonText = "启用自动隐藏",
-            CloseButtonText = "保持任务栏显示",
-            DefaultButton = ContentDialogButton.Primary,
-        };
-        var result = await dialog.ShowAsync();
-        var settings = ViewModel.Settings with
-        {
-            TaskbarAutoHide = result == ContentDialogResult.Primary,
-            HasCompletedFirstRun = true,
-        };
-        await ViewModel.UpdateSettingsAsync(settings);
     }
 
     private void UpdateDockPanelSpacing()

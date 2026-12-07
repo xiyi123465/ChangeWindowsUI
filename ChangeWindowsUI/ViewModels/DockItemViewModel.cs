@@ -2,13 +2,13 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using ChangeWindowsUI.Core.Models;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Media.Imaging;
+using Microsoft.UI.Xaml.Media;
 
 namespace ChangeWindowsUI.ViewModels;
 
 public sealed class DockItemViewModel : INotifyPropertyChanged
 {
-    private BitmapImage? _icon;
+    private ImageSource? _icon;
     private bool _isRunning;
     private bool _isPinned;
     private double _iconSize;
@@ -33,7 +33,9 @@ public sealed class DockItemViewModel : INotifyPropertyChanged
         ? "?"
         : DisplayName[..1].ToUpperInvariant();
 
-    public BitmapImage? Icon
+    public string? FallbackGlyph => App.IconGlyph;
+
+    public ImageSource? Icon
     {
         get => _icon;
         internal set
@@ -42,6 +44,8 @@ public sealed class DockItemViewModel : INotifyPropertyChanged
             {
                 OnPropertyChanged(nameof(IconVisibility));
                 OnPropertyChanged(nameof(FallbackVisibility));
+                OnPropertyChanged(nameof(GlyphVisibility));
+                OnPropertyChanged(nameof(InitialVisibility));
             }
         }
     }
@@ -49,6 +53,16 @@ public sealed class DockItemViewModel : INotifyPropertyChanged
     public Visibility IconVisibility => Icon is null ? Visibility.Collapsed : Visibility.Visible;
 
     public Visibility FallbackVisibility => Icon is null ? Visibility.Visible : Visibility.Collapsed;
+
+    public Visibility GlyphVisibility => Icon is null
+        && !string.IsNullOrWhiteSpace(FallbackGlyph)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+    public Visibility InitialVisibility => Icon is null
+        && string.IsNullOrWhiteSpace(FallbackGlyph)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
 
     public bool IsRunning
     {
@@ -78,11 +92,14 @@ public sealed class DockItemViewModel : INotifyPropertyChanged
             if (SetField(ref _iconSize, value))
             {
                 OnPropertyChanged(nameof(ContainerSize));
+                OnPropertyChanged(nameof(FallbackFontSize));
             }
         }
     }
 
-    public double ContainerSize => IconSize + 18;
+    public double FallbackFontSize => Math.Clamp(IconSize * 0.38, 14, 30);
+
+    public double ContainerSize => IconSize + 12;
 
     public IReadOnlyList<WindowDescriptor> Windows
     {
@@ -103,6 +120,9 @@ public sealed class DockItemViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(App));
         OnPropertyChanged(nameof(DisplayName));
         OnPropertyChanged(nameof(Initial));
+        OnPropertyChanged(nameof(FallbackGlyph));
+        OnPropertyChanged(nameof(GlyphVisibility));
+        OnPropertyChanged(nameof(InitialVisibility));
     }
 
     private bool SetField<T>(

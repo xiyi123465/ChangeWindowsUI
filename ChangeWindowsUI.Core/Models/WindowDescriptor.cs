@@ -6,4 +6,9 @@ public sealed record WindowDescriptor(
     string AppId,
     string Title,
     bool IsMinimized,
-    long ActivationSequence);
+    long ActivationSequence)
+{
+    public string? ExecutablePath { get; init; }
+
+    public string? ProcessName { get; init; }
+}

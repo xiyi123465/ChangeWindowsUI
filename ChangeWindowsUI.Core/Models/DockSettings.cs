@@ -30,8 +30,6 @@ public sealed record DockSettings
 
     public bool ReduceMotion { get; init; }
 
-    public bool HasCompletedFirstRun { get; init; }
-
     public static DockSettings CreateDefault() => new();
 
     public bool Equals(DockSettings? other)
@@ -45,8 +43,7 @@ public sealed record DockSettings
             && DockAutoHide == other.DockAutoHide
             && TaskbarAutoHide == other.TaskbarAutoHide
             && StartWithWindows == other.StartWithWindows
-            && ReduceMotion == other.ReduceMotion
-            && HasCompletedFirstRun == other.HasCompletedFirstRun;
+            && ReduceMotion == other.ReduceMotion;
     }
 
     public override int GetHashCode()
@@ -66,7 +63,6 @@ public sealed record DockSettings
         hash.Add(TaskbarAutoHide);
         hash.Add(StartWithWindows);
         hash.Add(ReduceMotion);
-        hash.Add(HasCompletedFirstRun);
         return hash.ToHashCode();
     }
 }

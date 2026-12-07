@@ -12,6 +12,8 @@ public sealed record AppDescriptor(string Id, string DisplayName)
 
     public string? IconPath { get; init; }
 
+    public string? IconGlyph { get; init; }
+
     public string? ProcessName { get; init; }
 
     public string? PackageFamilyName { get; init; }

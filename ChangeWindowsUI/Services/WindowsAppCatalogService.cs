@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Globalization;
 using ChangeWindowsUI.Core.Apps;
 using ChangeWindowsUI.Core.Models;
 using ChangeWindowsUI.Core.Services;
@@ -241,6 +242,10 @@ internal sealed class WindowsAppCatalogService : IAppCatalogService
         var windowsPath = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
         var systemPath = Environment.SystemDirectory;
         var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        var settingsPath = Path.Combine(
+            windowsPath,
+            "ImmersiveControlPanel",
+            "SystemSettings.exe");
         var apps = new List<AppDescriptor>
         {
             new("files", "File Explorer")
@@ -253,6 +258,10 @@ internal sealed class WindowsAppCatalogService : IAppCatalogService
             new("settings", "Settings")
             {
                 Uri = "ms-settings:",
+                ExecutablePath = settingsPath,
+                ProcessName = "SystemSettings",
+                IconPath = settingsPath,
+                IconGlyph = "\uE713",
                 IsPinned = true,
             },
             new("notepad", "Notepad")
@@ -272,12 +281,14 @@ internal sealed class WindowsAppCatalogService : IAppCatalogService
                 ExecutablePath = terminalPath,
                 ProcessName = "wt",
                 IconPath = terminalPath,
+                IconGlyph = "\uE756",
                 IsPinned = true,
             }
             : new AppDescriptor("terminal", "PowerShell")
             {
                 ExecutablePath = Path.Combine(systemPath, "WindowsPowerShell", "v1.0", "powershell.exe"),
                 ProcessName = "powershell",
+                IconGlyph = "\uE756",
                 IsPinned = true,
             });
 
@@ -306,10 +317,18 @@ internal sealed class WindowsAppCatalogService : IAppCatalogService
 
         if (browserPath is not null)
         {
-            apps.Add(new AppDescriptor("browser", "Browser")
+            var browserProcessName = Path.GetFileNameWithoutExtension(browserPath);
+            var browserDisplayName = browserProcessName.ToLowerInvariant() switch
+            {
+                "msedge" => "Microsoft Edge",
+                "chrome" => "Google Chrome",
+                _ => CultureInfo.CurrentCulture.TextInfo.ToTitleCase(browserProcessName),
+            };
+
+            apps.Add(new AppDescriptor("browser", browserDisplayName)
             {
                 ExecutablePath = browserPath,
-                ProcessName = Path.GetFileNameWithoutExtension(browserPath),
+                ProcessName = browserProcessName,
                 IconPath = browserPath,
                 IsPinned = true,
             });

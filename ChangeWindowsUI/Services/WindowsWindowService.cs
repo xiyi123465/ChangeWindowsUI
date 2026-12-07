@@ -1,5 +1,6 @@
 using System.Text;
 using System.Runtime.InteropServices;
+using ChangeWindowsUI.Core.Layout;
 using ChangeWindowsUI.Core.Models;
 using ChangeWindowsUI.Core.Services;
 using ChangeWindowsUI.Interop;
@@ -85,10 +86,24 @@ internal sealed class WindowsWindowService : IWindowService
         }
 
         const int tolerance = 2;
-        return Math.Abs(windowRect.Left - monitorInfo.Monitor.Left) <= tolerance
+        var coversMonitor = Math.Abs(windowRect.Left - monitorInfo.Monitor.Left) <= tolerance
             && Math.Abs(windowRect.Top - monitorInfo.Monitor.Top) <= tolerance
             && Math.Abs(windowRect.Right - monitorInfo.Monitor.Right) <= tolerance
             && Math.Abs(windowRect.Bottom - monitorInfo.Monitor.Bottom) <= tolerance;
+        var style = NativeMethods.GetWindowLongPtr(
+            foreground,
+            NativeMethods.GwlStyle).ToInt64();
+        var hasCaption = (style & NativeMethods.WsCaption) != 0;
+        var placement = new NativeMethods.WindowPlacement
+        {
+            Size = (uint)Marshal.SizeOf<NativeMethods.WindowPlacement>(),
+        };
+        var isMaximized = NativeMethods.GetWindowPlacement(foreground, ref placement)
+            && placement.ShowCommand == NativeMethods.SwShowMaximized;
+        return FullscreenVisibilityPolicy.IsExclusiveFullscreen(
+            coversMonitor,
+            hasCaption,
+            isMaximized);
     }
 
     public void Activate(WindowDescriptor window)
@@ -205,7 +220,13 @@ internal sealed class WindowsWindowService : IWindowService
             appId,
             title.ToString(),
             NativeMethods.IsIconic(handle),
-            GetActivationSequence(handle)));
+            GetActivationSequence(handle))
+        {
+            ExecutablePath = processPath,
+            ProcessName = string.IsNullOrWhiteSpace(processPath)
+                ? null
+                : Path.GetFileNameWithoutExtension(processPath),
+        });
 
         return true;
     }

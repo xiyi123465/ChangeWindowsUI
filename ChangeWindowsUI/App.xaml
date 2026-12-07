@@ -8,9 +8,25 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
-                <!-- Other merged dictionaries here -->
             </ResourceDictionary.MergedDictionaries>
-            <!-- Other app resources here -->
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="DockSurfaceOverlayBrush" Color="#20FFFFFF" />
+                    <SolidColorBrush x:Key="DockBorderBrush" Color="#26000000" />
+                    <SolidColorBrush x:Key="DockIconFallbackBrush" Color="#12000000" />
+                    <SolidColorBrush x:Key="DockIconFallbackStrokeBrush" Color="#22000000" />
+                    <SolidColorBrush x:Key="DockRunningIndicatorBrush" Color="#A6000000" />
+                    <SolidColorBrush x:Key="DockUtilityForegroundBrush" Color="#73000000" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="DockSurfaceOverlayBrush" Color="#12FFFFFF" />
+                    <SolidColorBrush x:Key="DockBorderBrush" Color="#30FFFFFF" />
+                    <SolidColorBrush x:Key="DockIconFallbackBrush" Color="#18FFFFFF" />
+                    <SolidColorBrush x:Key="DockIconFallbackStrokeBrush" Color="#30FFFFFF" />
+                    <SolidColorBrush x:Key="DockRunningIndicatorBrush" Color="#B3FFFFFF" />
+                    <SolidColorBrush x:Key="DockUtilityForegroundBrush" Color="#B3FFFFFF" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

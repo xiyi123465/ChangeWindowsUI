@@ -278,15 +278,14 @@ public sealed class DockViewModel : IDisposable
                 var isPinned = _settings.PinnedAppIds.Contains(
                     appId,
                     StringComparer.OrdinalIgnoreCase);
-                descriptor ??= CreateUnknownDescriptor(appId);
+                groupsById.TryGetValue(appId, out var group);
+                descriptor ??= CreateUnknownDescriptor(appId, group);
                 descriptor = descriptor with
                 {
                     IsPinned = isPinned,
                 };
 
-                var windows = groupsById.TryGetValue(appId, out var group)
-                    ? group.Windows
-                    : [];
+                var windows = group?.Windows ?? [];
                 var item = Items.FirstOrDefault(existing =>
                     string.Equals(existing.Id, appId, StringComparison.OrdinalIgnoreCase));
 
@@ -321,11 +320,20 @@ public sealed class DockViewModel : IDisposable
         }
     }
 
-    private static AppDescriptor CreateUnknownDescriptor(string appId)
+    private static AppDescriptor CreateUnknownDescriptor(
+        string appId,
+        AppWindowGroup? group)
     {
-        var rawName = appId[(appId.LastIndexOf(':') + 1)..];
+        var processName = group?.MostRecentWindow.ProcessName
+            ?? appId[(appId.LastIndexOf(':') + 1)..];
         var displayName = CultureInfo.CurrentCulture.TextInfo.ToTitleCase(
-            rawName.Replace('-', ' ').Replace('_', ' '));
-        return new AppDescriptor(appId, displayName);
+            processName.Replace('-', ' ').Replace('_', ' '));
+        var executablePath = group?.MostRecentWindow.ExecutablePath;
+        return new AppDescriptor(appId, displayName)
+        {
+            ExecutablePath = executablePath,
+            IconPath = executablePath,
+            ProcessName = processName,
+        };
     }
 }

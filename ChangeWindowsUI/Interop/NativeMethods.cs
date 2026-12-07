@@ -6,12 +6,15 @@ namespace ChangeWindowsUI.Interop;
 internal static class NativeMethods
 {
     internal const int GwlExStyle = -20;
+    internal const int GwlStyle = -16;
+    internal const long WsCaption = 0x00C00000;
     internal const long WsExToolWindow = 0x00000080;
     internal const int DwmwaCloaked = 14;
     internal const int SwHide = 0;
     internal const int SwShow = 5;
     internal const int SwMinimize = 6;
     internal const int SwRestore = 9;
+    internal const int SwShowMaximized = 3;
     internal const uint ProcessQueryLimitedInformation = 0x1000;
     internal const uint EventSystemForeground = 0x0003;
     internal const uint EventObjectCreate = 0x8000;
@@ -98,6 +101,27 @@ internal static class NativeMethods
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static extern bool GetWindowRect(nint windowHandle, out Rect rectangle);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool GetWindowPlacement(
+        nint windowHandle,
+        ref WindowPlacement placement);
+
+    [DllImport("gdi32.dll")]
+    internal static extern nint CreateRoundRectRgn(
+        int left,
+        int top,
+        int right,
+        int bottom,
+        int widthEllipse,
+        int heightEllipse);
+
+    [DllImport("user32.dll")]
+    internal static extern int SetWindowRgn(
+        nint windowHandle,
+        nint regionHandle,
+        bool redraw);
 
     [DllImport("user32.dll")]
     internal static extern nint MonitorFromWindow(nint windowHandle, uint flags);
@@ -192,5 +216,16 @@ internal static class NativeMethods
         internal uint Edge;
         internal Rect Rectangle;
         internal nint Parameter;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct WindowPlacement
+    {
+        internal uint Size;
+        internal uint Flags;
+        internal uint ShowCommand;
+        internal Point MinimumPosition;
+        internal Point MaximumPosition;
+        internal Rect NormalPosition;
     }
 }
