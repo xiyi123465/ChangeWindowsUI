@@ -28,8 +28,8 @@
         <Border
             x:Name="DockSurface"
             Padding="12,7"
-            Background="#D91B1E24"
-            BorderBrush="#45FFFFFF"
+            Background="{ThemeResource AcrylicBackgroundFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
             BorderThickness="1"
             CornerRadius="24"
             Translation="0,0,16">

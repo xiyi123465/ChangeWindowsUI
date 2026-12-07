@@ -27,6 +27,7 @@ internal sealed partial class DockWindow : Window
     private readonly DispatcherQueueTimer _visibilityTimer;
     private bool _windowHidden;
     private bool _onboardingShown;
+    private DateTimeOffset _forceVisibleUntil;
 
     internal DockWindow(DockViewModel viewModel, IWindowService windowService)
     {
@@ -52,6 +53,7 @@ internal sealed partial class DockWindow : Window
 
     internal void ShowDock()
     {
+        _forceVisibleUntil = DateTimeOffset.UtcNow.AddSeconds(5);
         _windowHidden = false;
         AppWindow.Show(false);
         PositionDock();
@@ -132,7 +134,7 @@ internal sealed partial class DockWindow : Window
         var width = Math.Min(
             (int)Math.Max(420 * scale, desiredWidth * scale),
             displayArea.WorkArea.Width);
-        var height = (int)(84 * scale);
+        var height = (int)((ViewModel.Settings.IconSize + 50) * scale);
         var left = displayArea.WorkArea.X + (displayArea.WorkArea.Width - width) / 2;
         var top = displayArea.WorkArea.Y + displayArea.WorkArea.Height - height;
 
@@ -141,6 +143,18 @@ internal sealed partial class DockWindow : Window
 
     private void UpdateVisibility()
     {
+        if (DateTimeOffset.UtcNow < _forceVisibleUntil)
+        {
+            if (_windowHidden)
+            {
+                AppWindow.Show(false);
+                _windowHidden = false;
+                PositionDock();
+            }
+
+            return;
+        }
+
         var fullscreen = WindowService.IsForegroundWindowFullscreen();
         var requiresEdgeReveal = ViewModel.Settings.DockAutoHide || fullscreen;
         var nearBottom = IsCursorNearPrimaryBottom();

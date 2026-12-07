@@ -16,6 +16,7 @@ public partial class App : Application
     private DockViewModel? _viewModel;
     private DispatcherQueueTimer? _taskbarMonitorTimer;
     private readonly StartupTaskService _startupTaskService = new();
+    private Mutex? _singleInstanceMutex;
     private bool _exiting;
 
     public App()
@@ -34,27 +35,41 @@ public partial class App : Application
     protected override async void OnLaunched(LaunchActivatedEventArgs args)
     {
         AppLog.Write("launch-started");
-        var catalog = new WindowsAppCatalogService();
-        _windowService = new WindowsWindowService(catalog);
-        _taskbarService = new WindowsTaskbarService(AppDataPaths.TaskbarRecoveryPath);
-        _viewModel = new DockViewModel(
-            catalog,
-            _windowService,
-            _taskbarService,
-            new JsonDockSettingsStore(),
-            AppDataPaths.SettingsPath,
-            new AppIconLoader(),
-            DispatcherQueue.GetForCurrentThread());
+        _singleInstanceMutex = new Mutex(
+            initiallyOwned: true,
+            name: @"Local\ChangeWindowsUI.Dock",
+            createdNew: out var isFirstInstance);
 
-        _dockWindow = new DockWindow(_viewModel, _windowService);
-        AppLog.Write("dock-window-created");
-        _dockWindow.Activate();
-
-        CreateTrayIcon();
-        AppLog.Write("tray-created", (_trayIcon is not null).ToString());
+        if (!isFirstInstance)
+        {
+            _singleInstanceMutex.Dispose();
+            _singleInstanceMutex = null;
+            AppLog.Write("duplicate-instance-exit");
+            Exit();
+            return;
+        }
 
         try
         {
+            var catalog = new WindowsAppCatalogService();
+            _windowService = new WindowsWindowService(catalog);
+            _taskbarService = new WindowsTaskbarService(AppDataPaths.TaskbarRecoveryPath);
+            _viewModel = new DockViewModel(
+                catalog,
+                _windowService,
+                _taskbarService,
+                new JsonDockSettingsStore(),
+                AppDataPaths.SettingsPath,
+                new AppIconLoader(),
+                DispatcherQueue.GetForCurrentThread());
+
+            _dockWindow = new DockWindow(_viewModel, _windowService);
+            AppLog.Write("dock-window-created");
+            _dockWindow.Activate();
+
+            CreateTrayIcon();
+            AppLog.Write("tray-created", (_trayIcon is not null).ToString());
+
             await _viewModel.InitializeAsync();
             AppLog.Write("view-model-initialized");
 
@@ -70,6 +85,7 @@ public partial class App : Application
         catch (Exception exception)
         {
             AppLog.Write("launch-failed", exception.ToString());
+            _taskbarService?.RestoreOriginalState();
             throw;
         }
     }
@@ -148,6 +164,9 @@ public partial class App : Application
         _taskbarService?.RestoreOriginalState();
         _viewModel?.Dispose();
         _windowService?.Dispose();
+        _singleInstanceMutex?.ReleaseMutex();
+        _singleInstanceMutex?.Dispose();
+        _singleInstanceMutex = null;
         await Task.CompletedTask;
         Exit();
     }

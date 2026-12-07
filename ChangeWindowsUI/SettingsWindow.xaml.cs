@@ -58,8 +58,12 @@ internal sealed partial class SettingsWindow : Window
 
     private void OnContentLoaded(object sender, RoutedEventArgs eventArgs)
     {
-        AppWindow.Resize(new Windows.Graphics.SizeInt32(620, 720));
-        PositionNearPrimaryCenter(620, 720);
+        var scale = SettingsRoot.XamlRoot.RasterizationScale;
+        var displayArea = Microsoft.UI.Windowing.DisplayArea.Primary;
+        var width = Math.Min((int)(620 * scale), displayArea.WorkArea.Width - 32);
+        var height = Math.Min((int)(720 * scale), displayArea.WorkArea.Height - 32);
+        AppWindow.Resize(new Windows.Graphics.SizeInt32(width, height));
+        PositionNearPrimaryCenter(width, height);
     }
 
     private void PositionNearPrimaryCenter(int width, int height)

@@ -8,7 +8,8 @@ namespace ChangeWindowsUI.Services;
 internal sealed class WindowsTaskbarService : ITaskbarService
 {
     private readonly string _recoveryPath;
-    private int? _originalState;
+    private int _originalState;
+    private bool _hasPendingChange;
     private bool _disposed;
 
     internal WindowsTaskbarService(string recoveryPath)
@@ -16,62 +17,59 @@ internal sealed class WindowsTaskbarService : ITaskbarService
         _recoveryPath = recoveryPath;
         RecoverInterruptedChange();
         _originalState = GetState();
+        AppLog.Write("taskbar-state-read", _originalState.ToString());
     }
 
     public bool IsAutoHideEnabled =>
-        GetState() is int state
-        && (state & NativeMethods.AbsAutoHide) != 0;
+        (GetState() & NativeMethods.AbsAutoHide) != 0;
 
     public bool TrySetAutoHide(bool enabled)
     {
         var currentState = GetState();
 
-        if (currentState is null)
-        {
-            return false;
-        }
-
-        if (enabled == ((currentState.Value & NativeMethods.AbsAutoHide) != 0))
+        if (enabled == ((currentState & NativeMethods.AbsAutoHide) != 0))
         {
             return true;
         }
 
-        if (_originalState is null)
-        {
-            _originalState = currentState;
-        }
-
-        if (!TrySaveRecoveryState(_originalState.Value))
+        if (!TrySaveRecoveryState(_originalState))
         {
             return false;
         }
 
         var targetState = enabled
-            ? (int)((currentState.Value & ~3) | NativeMethods.AbsAutoHide)
-            : _originalState.Value;
+            ? (int)((currentState & ~3) | NativeMethods.AbsAutoHide)
+            : _originalState;
 
         if (SetState(targetState))
         {
-            if (!enabled)
+            if (enabled)
+            {
+                _hasPendingChange = true;
+            }
+            else
             {
                 TryDeleteRecoveryState();
+                _hasPendingChange = false;
             }
 
             return true;
         }
 
+        TryDeleteRecoveryState();
         return false;
     }
 
     public void RestoreOriginalState()
     {
-        if (_originalState is null)
+        if (!_hasPendingChange)
         {
             return;
         }
 
-        SetState(_originalState.Value);
+        SetState(_originalState);
         TryDeleteRecoveryState();
+        _hasPendingChange = false;
     }
 
     public void Dispose()
@@ -150,11 +148,11 @@ internal sealed class WindowsTaskbarService : ITaskbarService
         }
     }
 
-    private static int? GetState()
+    private static int GetState()
     {
         var data = CreateData();
         var result = NativeMethods.SHAppBarMessage(NativeMethods.AbmGetState, ref data);
-        return result == 0 ? null : data.Parameter.ToInt32();
+        return checked((int)result);
     }
 
     private static bool SetState(int state)
