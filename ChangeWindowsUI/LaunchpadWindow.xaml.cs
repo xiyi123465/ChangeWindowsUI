@@ -25,6 +25,7 @@ internal sealed partial class LaunchpadWindow : Window
     private bool _visible;
     private string _currentQuery = string.Empty;
     private int _currentPageIndex;
+    private LaunchpadTileViewModel? _openFolder;
 
     internal LaunchpadWindow(
         DockViewModel dockViewModel,
@@ -184,31 +185,38 @@ internal sealed partial class LaunchpadWindow : Window
 
     private async void OnAppItemClick(object sender, ItemClickEventArgs eventArgs)
     {
-        if (eventArgs.ClickedItem is not AppPickerItemViewModel item)
+        if (eventArgs.ClickedItem is not LaunchpadTileViewModel tile)
         {
+            return;
+        }
+
+        if (tile.IsFolder)
+        {
+            ShowFolder(tile);
             return;
         }
 
         try
         {
-            await _launchpadViewModel.LaunchAsync(item);
+            await _launchpadViewModel.LaunchAsync(tile);
             HideLaunchpad();
         }
         catch (Exception exception)
         {
-            StatusText.Text = $"无法打开 {item.DisplayName}：{exception.Message}";
+            StatusText.Text = $"无法打开 {tile.DisplayName}：{exception.Message}";
         }
     }
 
     private void OnAppDragStarting(object sender, DragItemsStartingEventArgs eventArgs)
     {
-        if (eventArgs.Items.FirstOrDefault() is not AppPickerItemViewModel item)
+        if (eventArgs.Items.FirstOrDefault() is not LaunchpadTileViewModel tile
+            || tile.IsFolder)
         {
             eventArgs.Cancel = true;
             return;
         }
 
-        eventArgs.Data.SetText(item.App.Id);
+        eventArgs.Data.SetText(tile.Id);
         eventArgs.Data.RequestedOperation = DataPackageOperation.Move;
     }
 
@@ -221,7 +229,7 @@ internal sealed partial class LaunchpadWindow : Window
     {
         if (sender is not FrameworkElement
             {
-                DataContext: AppPickerItemViewModel target
+                DataContext: LaunchpadTileViewModel target
             })
         {
             return;
@@ -233,7 +241,7 @@ internal sealed partial class LaunchpadWindow : Window
         }
 
         var sourceId = await eventArgs.DataView.GetTextAsync();
-        await _launchpadViewModel.MoveAsync(sourceId, target.App.Id);
+        await _launchpadViewModel.MoveAsync(sourceId, target.Id);
         await RefreshAsync(_currentQuery);
     }
 
@@ -241,7 +249,7 @@ internal sealed partial class LaunchpadWindow : Window
     {
         if (sender is not FrameworkElement
             {
-                DataContext: AppPickerItemViewModel item
+                DataContext: LaunchpadTileViewModel tile
             } element)
         {
             return;
@@ -249,7 +257,7 @@ internal sealed partial class LaunchpadWindow : Window
 
         var flyout = new MenuFlyout();
 
-        if (!item.IsPinned)
+        if (!tile.IsFolder && !tile.IsPinned)
         {
             var addItem = new MenuFlyoutItem
             {
@@ -257,22 +265,65 @@ internal sealed partial class LaunchpadWindow : Window
             };
             addItem.Click += async (_, _) =>
             {
-                await _launchpadViewModel.AddToDockAsync(item);
-                StatusText.Text = $"{item.DisplayName} 已添加到 Dock";
+                await _launchpadViewModel.AddToDockAsync(tile);
+                StatusText.Text = $"{tile.DisplayName} 已添加到 Dock";
             };
             flyout.Items.Add(addItem);
         }
 
-        var launchItem = new MenuFlyoutItem
+        if (tile.IsFolder)
         {
-            Text = "打开",
-        };
-        launchItem.Click += async (_, _) =>
+            var renameItem = new MenuFlyoutItem
+            {
+                Text = "重命名文件夹",
+            };
+            renameItem.Click += async (_, _) =>
+            {
+                var name = await PromptForFolderNameAsync(tile.DisplayName);
+
+                if (name is not null)
+                {
+                    await _launchpadViewModel.RenameFolderAsync(tile.Id, name);
+                    await RefreshAsync(_currentQuery);
+                }
+            };
+            flyout.Items.Add(renameItem);
+            var dissolveItem = new MenuFlyoutItem
+            {
+                Text = "解散文件夹",
+            };
+            dissolveItem.Click += async (_, _) =>
+            {
+                await _launchpadViewModel.DissolveFolderAsync(tile.Id);
+                HideFolder();
+                await RefreshAsync(_currentQuery);
+            };
+            flyout.Items.Add(dissolveItem);
+        }
+        else
         {
-            await _launchpadViewModel.LaunchAsync(item);
-            HideLaunchpad();
-        };
-        flyout.Items.Add(launchItem);
+            var folderItem = new MenuFlyoutItem
+            {
+                Text = "新建文件夹",
+            };
+            folderItem.Click += async (_, _) =>
+            {
+                await _launchpadViewModel.CreateFolderWithAppAsync(tile.Id);
+                await RefreshAsync(_currentQuery);
+            };
+            flyout.Items.Add(folderItem);
+
+            var launchItem = new MenuFlyoutItem
+            {
+                Text = "打开",
+            };
+            launchItem.Click += async (_, _) =>
+            {
+                await _launchpadViewModel.LaunchAsync(tile);
+                HideLaunchpad();
+            };
+            flyout.Items.Add(launchItem);
+        }
         eventArgs.Handled = true;
         flyout.ShowAt(element, eventArgs.GetPosition(element));
     }
@@ -320,16 +371,139 @@ internal sealed partial class LaunchpadWindow : Window
         }
     }
 
+    private void ShowFolder(LaunchpadTileViewModel folder)
+    {
+        _openFolder = folder;
+        FolderTitleText.Text = folder.DisplayName;
+        FolderItemsControl.ItemsSource = folder.FolderItems;
+        FolderOverlay.Visibility = Visibility.Visible;
+        _ = LoadFolderIconsAsync(folder);
+    }
+
+    private void HideFolder()
+    {
+        _openFolder = null;
+        FolderOverlay.Visibility = Visibility.Collapsed;
+        FolderItemsControl.ItemsSource = null;
+    }
+
+    private async Task LoadFolderIconsAsync(LaunchpadTileViewModel folder)
+    {
+        foreach (var item in folder.FolderItems.Where(item => item.Icon is null))
+        {
+            try
+            {
+                item.Icon = await _dockViewModel.LoadIconAsync(item.App);
+            }
+            catch (Exception)
+            {
+            }
+        }
+    }
+
+    private async void OnFolderItemClick(object sender, RoutedEventArgs eventArgs)
+    {
+        if (sender is not Button
+            {
+                DataContext: AppPickerItemViewModel item
+            })
+        {
+            return;
+        }
+
+        await _dockViewModel.LaunchAppAsync(item.App);
+        HideLaunchpad();
+    }
+
+    private void OnFolderItemRightTapped(object sender, RightTappedRoutedEventArgs eventArgs)
+    {
+        if (_openFolder is null
+            || sender is not FrameworkElement
+            {
+                DataContext: AppPickerItemViewModel item
+            } element)
+        {
+            return;
+        }
+
+        var flyout = new MenuFlyout();
+        var launchItem = new MenuFlyoutItem
+        {
+            Text = "打开",
+        };
+        launchItem.Click += async (_, _) =>
+        {
+            await _dockViewModel.LaunchAppAsync(item.App);
+            HideLaunchpad();
+        };
+        flyout.Items.Add(launchItem);
+        var removeItem = new MenuFlyoutItem
+        {
+            Text = "从文件夹移除",
+        };
+        removeItem.Click += async (_, _) =>
+        {
+            await _launchpadViewModel.RemoveFromFolderAsync(_openFolder.Id, item.App.Id);
+            HideFolder();
+            await RefreshAsync(_currentQuery);
+        };
+        flyout.Items.Add(removeItem);
+        eventArgs.Handled = true;
+        flyout.ShowAt(element, eventArgs.GetPosition(element));
+    }
+
+    private void OnCloseFolderClick(object sender, RoutedEventArgs eventArgs)
+    {
+        HideFolder();
+    }
+
+    private async Task<string?> PromptForFolderNameAsync(string currentName)
+    {
+        var input = new TextBox
+        {
+            Text = currentName,
+            SelectionStart = currentName.Length,
+        };
+        var dialog = new ContentDialog
+        {
+            XamlRoot = RootGrid.XamlRoot,
+            Title = "重命名文件夹",
+            Content = input,
+            PrimaryButtonText = "保存",
+            CloseButtonText = "取消",
+            DefaultButton = ContentDialogButton.Primary,
+        };
+
+        return await dialog.ShowAsync() == ContentDialogResult.Primary
+            ? input.Text
+            : null;
+    }
+
     private void OnCloseClick(object sender, RoutedEventArgs eventArgs)
     {
-        HideLaunchpad();
+        if (FolderOverlay.Visibility == Visibility.Visible)
+        {
+            HideFolder();
+        }
+        else
+        {
+            HideLaunchpad();
+        }
     }
 
     private void OnEscapeInvoked(
         KeyboardAccelerator sender,
         KeyboardAcceleratorInvokedEventArgs eventArgs)
     {
-        HideLaunchpad();
+        if (FolderOverlay.Visibility == Visibility.Visible)
+        {
+            HideFolder();
+        }
+        else
+        {
+            HideLaunchpad();
+        }
+
         eventArgs.Handled = true;
     }
 }

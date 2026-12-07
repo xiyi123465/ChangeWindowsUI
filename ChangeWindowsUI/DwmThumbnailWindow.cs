@@ -6,24 +6,34 @@ namespace ChangeWindowsUI;
 internal sealed class DwmThumbnailWindow : IDisposable
 {
     private const uint WsChild = 0x40000000;
+    private const uint WsPopup = 0x80000000;
     private const uint WsVisible = 0x10000000;
+    private const uint WsExTopmost = 0x00000008;
     private const int SwShowNoActivate = 4;
     private static readonly object ClassLock = new();
     private static readonly WindowProcedureDelegate WindowProcedure = DefWindowProc;
     private static string? _className;
+    private readonly bool _topLevel;
     private nint _thumbnail;
     private nint _window;
     private bool _disposed;
 
-    internal DwmThumbnailWindow(nint parentWindow, long sourceHandle)
+    internal DwmThumbnailWindow(
+        nint parentWindow,
+        long sourceHandle,
+        bool topLevel = false)
     {
+        _topLevel = topLevel;
         EnsureWindowClass();
         _window = CreateWindowEx(
             (uint)(NativeMethods.WsExNoActivate
-                | NativeMethods.WsExTransparent),
+                | NativeMethods.WsExTransparent
+                | (topLevel
+                    ? NativeMethods.WsExToolWindow | WsExTopmost
+                    : 0)),
             _className!,
             string.Empty,
-            WsChild | WsVisible,
+            (topLevel ? WsPopup : WsChild) | WsVisible,
             0,
             0,
             1,
@@ -58,7 +68,7 @@ internal sealed class DwmThumbnailWindow : IDisposable
 
         NativeMethods.SetWindowPos(
             _window,
-            nint.Zero,
+            _topLevel ? NativeMethods.HwndTopmost : nint.Zero,
             x,
             y,
             width,
@@ -87,6 +97,16 @@ internal sealed class DwmThumbnailWindow : IDisposable
             Opacity = 255,
         };
         NativeMethods.DwmUpdateThumbnailProperties(_thumbnail, ref properties);
+    }
+
+    internal bool IsAvailable => _window != nint.Zero && _thumbnail != nint.Zero;
+
+    internal void Hide()
+    {
+        if (_window != nint.Zero)
+        {
+            ShowWindow(_window, 0);
+        }
     }
 
     public void Dispose()

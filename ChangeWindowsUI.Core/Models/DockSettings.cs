@@ -48,6 +48,8 @@ public sealed record DockSettings
 
     public IReadOnlyList<string> LaunchpadAppIds { get; init; } = [];
 
+    public IReadOnlyList<LaunchpadFolderDefinition> LaunchpadFolders { get; init; } = [];
+
     public static DockSettings CreateDefault() => new();
 
     public bool Equals(DockSettings? other)
@@ -70,7 +72,8 @@ public sealed record DockSettings
             && ReduceMotion == other.ReduceMotion
             && SystemSurfacesEnabled == other.SystemSurfacesEnabled
             && WorkspaceNames.SequenceEqual(other.WorkspaceNames, StringComparer.Ordinal)
-            && LaunchpadAppIds.SequenceEqual(other.LaunchpadAppIds, StringComparer.Ordinal);
+            && LaunchpadAppIds.SequenceEqual(other.LaunchpadAppIds, StringComparer.Ordinal)
+            && LaunchpadFolders.SequenceEqual(other.LaunchpadFolders);
     }
 
     public override int GetHashCode()
@@ -106,6 +109,11 @@ public sealed record DockSettings
         foreach (var launchpadAppId in LaunchpadAppIds)
         {
             hash.Add(launchpadAppId, StringComparer.Ordinal);
+        }
+
+        foreach (var folder in LaunchpadFolders)
+        {
+            hash.Add(folder);
         }
 
         return hash.ToHashCode();

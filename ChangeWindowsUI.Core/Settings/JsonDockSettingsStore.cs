@@ -112,6 +112,24 @@ public sealed class JsonDockSettingsStore : ISettingsStore
                 .Where(appId => !string.IsNullOrWhiteSpace(appId))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray(),
+            LaunchpadFolders = NormalizeFolders(settings.LaunchpadFolders),
         };
+    }
+
+    private static IReadOnlyList<LaunchpadFolderDefinition> NormalizeFolders(
+        IReadOnlyList<LaunchpadFolderDefinition>? folders)
+    {
+        return (folders ?? [])
+            .Where(folder => !string.IsNullOrWhiteSpace(folder.Id))
+            .Select(folder => folder with
+            {
+                Name = string.IsNullOrWhiteSpace(folder.Name) ? "文件夹" : folder.Name.Trim(),
+                AppIds = (folder.AppIds ?? [])
+                    .Where(appId => !string.IsNullOrWhiteSpace(appId))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToArray(),
+            })
+            .Where(folder => folder.AppIds.Count > 0)
+            .ToArray();
     }
 }

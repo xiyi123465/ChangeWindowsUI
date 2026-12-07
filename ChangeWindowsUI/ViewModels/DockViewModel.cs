@@ -86,8 +86,9 @@ public sealed class DockViewModel : IDisposable
         await RefreshWindowsAsync(cancellationToken);
     }
 
-    internal async Task<DockActionKind> HandleAppClickAsync(
+    internal async Task<DockClickCommand> HandleAppClickAsync(
         DockItemViewModel item,
+        bool deferMinimize = false,
         CancellationToken cancellationToken = default)
     {
         var command = _clickPlanner.Plan(
@@ -111,7 +112,7 @@ public sealed class DockViewModel : IDisposable
                 case DockActionKind.CycleWindow when command.TargetWindow is not null:
                     _windowService.Activate(command.TargetWindow);
                     break;
-                case DockActionKind.Minimize when command.TargetWindow is not null:
+                case DockActionKind.Minimize when command.TargetWindow is not null && !deferMinimize:
                     _windowService.Minimize(command.TargetWindow);
                     break;
             }
@@ -125,7 +126,7 @@ public sealed class DockViewModel : IDisposable
 
         _refreshTimer.Stop();
         _refreshTimer.Start();
-        return command.Kind;
+        return command;
     }
 
     internal async Task<IReadOnlyList<AppDescriptor>> SearchAppsAsync(
@@ -167,6 +168,18 @@ public sealed class DockViewModel : IDisposable
                     .Where(appId => !string.IsNullOrWhiteSpace(appId))
                     .Distinct(StringComparer.OrdinalIgnoreCase)
                     .ToArray(),
+            },
+            cancellationToken);
+    }
+
+    internal async Task UpdateLaunchpadFoldersAsync(
+        IReadOnlyList<LaunchpadFolderDefinition> folders,
+        CancellationToken cancellationToken = default)
+    {
+        await UpdateSettingsAsync(
+            _settings with
+            {
+                LaunchpadFolders = folders.ToArray(),
             },
             cancellationToken);
     }

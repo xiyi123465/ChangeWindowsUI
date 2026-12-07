@@ -132,6 +132,20 @@ public sealed class JsonShellSettingsStore : IShellSettingsStore
                 .Where(appId => !string.IsNullOrWhiteSpace(appId))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray(),
+            LaunchpadFolders = (settings.LaunchpadFolders ?? [])
+                .Where(folder => !string.IsNullOrWhiteSpace(folder.Id))
+                .Select(folder => folder with
+                {
+                    Name = string.IsNullOrWhiteSpace(folder.Name)
+                        ? "文件夹"
+                        : folder.Name.Trim(),
+                    AppIds = (folder.AppIds ?? [])
+                        .Where(appId => !string.IsNullOrWhiteSpace(appId))
+                        .Distinct(StringComparer.OrdinalIgnoreCase)
+                        .ToArray(),
+                })
+                .Where(folder => folder.AppIds.Count > 0)
+                .ToArray(),
         };
     }
 }

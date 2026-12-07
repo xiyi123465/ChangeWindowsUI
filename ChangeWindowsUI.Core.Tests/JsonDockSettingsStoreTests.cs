@@ -38,6 +38,13 @@ public sealed class JsonDockSettingsStoreTests
             SystemSurfacesEnabled = true,
             WorkspaceNames = ["工作区 1", "开发"],
             LaunchpadAppIds = ["notepad", "files"],
+            LaunchpadFolders =
+            [
+                new LaunchpadFolderDefinition(
+                    "folder-1",
+                    "工具",
+                    ["notepad", "files"]),
+            ],
         };
 
         try

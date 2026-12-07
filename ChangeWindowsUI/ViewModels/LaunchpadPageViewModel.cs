@@ -2,9 +2,9 @@ namespace ChangeWindowsUI.ViewModels;
 
 internal sealed class LaunchpadPageViewModel(
     int pageNumber,
-    IReadOnlyList<AppPickerItemViewModel> items)
+    IReadOnlyList<LaunchpadTileViewModel> items)
 {
     public int PageNumber { get; } = pageNumber;
 
-    public IReadOnlyList<AppPickerItemViewModel> Items { get; } = items;
+    public IReadOnlyList<LaunchpadTileViewModel> Items { get; } = items;
 }

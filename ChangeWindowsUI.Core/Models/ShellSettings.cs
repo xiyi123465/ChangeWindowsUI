@@ -47,6 +47,8 @@ public sealed record ShellSettings
 
     public IReadOnlyList<string> LaunchpadAppIds { get; init; } = [];
 
+    public IReadOnlyList<LaunchpadFolderDefinition> LaunchpadFolders { get; init; } = [];
+
     public static ShellSettings CreateDefault() => new();
 
     public static ShellSettings FromDockSettings(DockSettings settings)
@@ -78,6 +80,7 @@ public sealed record ShellSettings
             SystemSurfacesEnabled = settings.SystemSurfacesEnabled,
             HideDesktopIcons = settings.SystemSurfacesEnabled,
             WorkspaceNames = settings.WorkspaceNames.ToArray(),
+            LaunchpadFolders = settings.LaunchpadFolders.ToArray(),
         };
     }
 
@@ -104,7 +107,8 @@ public sealed record ShellSettings
             && HideDesktopIcons == other.HideDesktopIcons
             && OnboardingCompleted == other.OnboardingCompleted
             && WorkspaceNames.SequenceEqual(other.WorkspaceNames, StringComparer.Ordinal)
-            && LaunchpadAppIds.SequenceEqual(other.LaunchpadAppIds, StringComparer.Ordinal);
+            && LaunchpadAppIds.SequenceEqual(other.LaunchpadAppIds, StringComparer.Ordinal)
+            && LaunchpadFolders.SequenceEqual(other.LaunchpadFolders);
     }
 
     public override int GetHashCode()
@@ -143,6 +147,11 @@ public sealed record ShellSettings
         foreach (var launchpadAppId in LaunchpadAppIds)
         {
             hash.Add(launchpadAppId, StringComparer.Ordinal);
+        }
+
+        foreach (var folder in LaunchpadFolders)
+        {
+            hash.Add(folder);
         }
         return hash.ToHashCode();
     }

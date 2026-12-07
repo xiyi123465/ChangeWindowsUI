@@ -81,7 +81,7 @@
                 </ItemsPanelTemplate>
             </GridView.ItemsPanel>
             <GridView.ItemTemplate>
-                <DataTemplate x:DataType="vm:AppPickerItemViewModel">
+                <DataTemplate x:DataType="vm:LaunchpadTileViewModel">
                     <Grid
                         Width="118"
                         Height="122"
@@ -120,6 +120,39 @@
                                 Foreground="White"
                                 Text="{x:Bind Initial}" />
                         </Border>
+                        <Border
+                            Width="78"
+                            Height="78"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Background="#38FFFFFF"
+                            BorderBrush="#50FFFFFF"
+                            BorderThickness="1"
+                            CornerRadius="18"
+                            Visibility="{x:Bind FolderVisibility}">
+                            <Grid>
+                                <FontIcon
+                                    FontSize="36"
+                                    Foreground="White"
+                                    Glyph="&#xE8B7;" />
+                                <Border
+                                    MinWidth="22"
+                                    Height="22"
+                                    Margin="0,0,7,7"
+                                    Padding="4,0"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Bottom"
+                                    Background="#C0000000"
+                                    CornerRadius="11">
+                                    <TextBlock
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        FontSize="10"
+                                        Foreground="White"
+                                        Text="{x:Bind FolderCount}" />
+                                </Border>
+                            </Grid>
+                        </Border>
                         <TextBlock
                             Grid.Row="1"
                             HorizontalAlignment="Center"
@@ -133,6 +166,103 @@
                 </DataTemplate>
             </GridView.ItemTemplate>
         </GridView>
+
+        <Grid
+            x:Name="FolderOverlay"
+            Grid.RowSpan="3"
+            Background="#E6090B10"
+            Canvas.ZIndex="10"
+            Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Grid Margin="36,28">
+                <TextBlock
+                    x:Name="FolderTitleText"
+                    VerticalAlignment="Center"
+                    FontSize="28"
+                    FontWeight="SemiBold"
+                    Foreground="White"
+                    Text="文件夹" />
+                <Button
+                    Width="38"
+                    Height="38"
+                    HorizontalAlignment="Right"
+                    Background="#22FFFFFF"
+                    BorderThickness="0"
+                    Click="OnCloseFolderClick"
+                    CornerRadius="12">
+                    <FontIcon
+                        FontSize="14"
+                        Foreground="White"
+                        Glyph="&#xE711;" />
+                </Button>
+            </Grid>
+            <ItemsControl
+                x:Name="FolderItemsControl"
+                Grid.Row="1"
+                Margin="36,0,36,28"
+                HorizontalAlignment="Center"
+                HorizontalContentAlignment="Center">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <ItemsWrapGrid
+                            MaximumRowsOrColumns="7"
+                            Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:AppPickerItemViewModel">
+                        <Button
+                            Width="118"
+                            Height="122"
+                            Padding="0"
+                            AutomationProperties.Name="{x:Bind DisplayName}"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            Click="OnFolderItemClick"
+                            RightTapped="OnFolderItemRightTapped">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="88" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <Image
+                                    Width="78"
+                                    Height="78"
+                                    Source="{x:Bind Icon, Mode=OneWay}"
+                                    Stretch="Uniform"
+                                    Visibility="{x:Bind IconVisibility, Mode=OneWay}" />
+                                <Border
+                                    Width="78"
+                                    Height="78"
+                                    Background="#24FFFFFF"
+                                    BorderBrush="#38FFFFFF"
+                                    BorderThickness="1"
+                                    CornerRadius="18"
+                                    Visibility="{x:Bind FallbackVisibility, Mode=OneWay}">
+                                    <TextBlock
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        FontSize="28"
+                                        Foreground="White"
+                                        Text="{x:Bind Initial}" />
+                                </Border>
+                                <TextBlock
+                                    Grid.Row="1"
+                                    HorizontalAlignment="Center"
+                                    FontSize="12"
+                                    Foreground="White"
+                                    MaxLines="2"
+                                    Text="{x:Bind DisplayName}"
+                                    TextAlignment="Center" />
+                            </Grid>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Grid>
 
         <Grid Grid.Row="2">
             <TextBlock

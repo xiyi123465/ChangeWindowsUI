@@ -75,6 +75,13 @@ public sealed class ShellSettingsMigrationTests
             EnableWindowPreviews = false,
             EnableGenieMinimize = false,
             LaunchpadAppIds = ["files", "notepad"],
+            LaunchpadFolders =
+            [
+                new LaunchpadFolderDefinition(
+                    "folder-1",
+                    "工具",
+                    ["files", "notepad"]),
+            ],
         };
 
         try
