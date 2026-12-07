@@ -46,12 +46,23 @@ internal sealed partial class SettingsWindow : Window
 
         _loading = true;
         var settings = _viewModel.Settings;
-        DockAutoHideToggle.IsOn = settings.DockAutoHide;
+        DockDisplayModeComboBox.SelectedIndex = settings.DockDisplayMode switch
+        {
+            DockDisplayMode.BottomLayer => 1,
+            DockDisplayMode.Hotkey => 2,
+            DockDisplayMode.AlwaysVisible => 3,
+            _ => 0,
+        };
         TaskbarAutoHideToggle.IsOn = _viewModel.Settings.TaskbarAutoHide;
         SystemSurfacesToggle.IsOn = settings.SystemSurfacesEnabled;
         ReduceMotionToggle.IsOn = settings.ReduceMotion;
         IconSizeSlider.Value = settings.IconSize;
+        MaxIconSizeSlider.Value = settings.MaxIconSize;
         SpacingSlider.Value = settings.ItemSpacing;
+        RunningIndicatorsToggle.IsOn = settings.ShowRunningIndicators;
+        RunAppSeparatorToggle.IsOn = settings.ShowRunAppSeparator;
+        WindowPreviewsToggle.IsOn = settings.EnableWindowPreviews;
+        GenieMinimizeToggle.IsOn = settings.EnableGenieMinimize;
         AnimationIntensityComboBox.SelectedIndex = settings.AnimationIntensity switch
         {
             AnimationIntensity.Subtle => 0,
@@ -91,6 +102,11 @@ internal sealed partial class SettingsWindow : Window
     }
 
     private void OnAnimationIntensityChanged(object sender, SelectionChangedEventArgs eventArgs)
+    {
+        QueueSave();
+    }
+
+    private void OnDockDisplayModeChanged(object sender, SelectionChangedEventArgs eventArgs)
     {
         QueueSave();
     }
@@ -171,15 +187,28 @@ internal sealed partial class SettingsWindow : Window
             "Dramatic" => AnimationIntensity.Dramatic,
             _ => AnimationIntensity.Balanced,
         };
+        var displayMode = (DockDisplayModeComboBox.SelectedItem as ComboBoxItem)?.Tag switch
+        {
+            "BottomLayer" => DockDisplayMode.BottomLayer,
+            "Hotkey" => DockDisplayMode.Hotkey,
+            "AlwaysVisible" => DockDisplayMode.AlwaysVisible,
+            _ => DockDisplayMode.Normal,
+        };
         var settings = _viewModel.Settings with
         {
-            DockAutoHide = DockAutoHideToggle.IsOn,
+            DockAutoHide = displayMode == DockDisplayMode.Hotkey,
+            DockDisplayMode = displayMode,
             TaskbarAutoHide = TaskbarAutoHideToggle.IsOn,
             ReduceMotion = ReduceMotionToggle.IsOn,
             IconSize = IconSizeSlider.Value,
+            MaxIconSize = Math.Max(MaxIconSizeSlider.Value, IconSizeSlider.Value),
             ItemSpacing = SpacingSlider.Value,
             AnimationIntensity = intensity,
             SystemSurfacesEnabled = systemSurfacesEnabled,
+            ShowRunningIndicators = RunningIndicatorsToggle.IsOn,
+            ShowRunAppSeparator = RunAppSeparatorToggle.IsOn,
+            EnableWindowPreviews = WindowPreviewsToggle.IsOn,
+            EnableGenieMinimize = GenieMinimizeToggle.IsOn,
         };
 
         await _viewModel.UpdateSettingsAsync(settings);

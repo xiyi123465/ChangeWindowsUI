@@ -86,7 +86,7 @@ public sealed class DockViewModel : IDisposable
         await RefreshWindowsAsync(cancellationToken);
     }
 
-    internal async Task HandleAppClickAsync(
+    internal async Task<DockActionKind> HandleAppClickAsync(
         DockItemViewModel item,
         CancellationToken cancellationToken = default)
     {
@@ -125,6 +125,7 @@ public sealed class DockViewModel : IDisposable
 
         _refreshTimer.Stop();
         _refreshTimer.Start();
+        return command.Kind;
     }
 
     internal async Task<IReadOnlyList<AppDescriptor>> SearchAppsAsync(
@@ -132,6 +133,42 @@ public sealed class DockViewModel : IDisposable
         CancellationToken cancellationToken = default)
     {
         return await _catalog.SearchAsync(query, cancellationToken);
+    }
+
+    internal async Task<IReadOnlyList<AppDescriptor>> GetAllAppsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        return await _catalog.SearchAsync(string.Empty, cancellationToken);
+    }
+
+    internal async Task<Microsoft.UI.Xaml.Media.ImageSource?> LoadIconAsync(
+        AppDescriptor app,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return await _iconLoader.LoadAsync(app);
+    }
+
+    internal async Task LaunchAppAsync(
+        AppDescriptor app,
+        CancellationToken cancellationToken = default)
+    {
+        await _catalog.LaunchAsync(app, cancellationToken);
+    }
+
+    internal async Task UpdateLaunchpadOrderAsync(
+        IReadOnlyList<string> appIds,
+        CancellationToken cancellationToken = default)
+    {
+        await UpdateSettingsAsync(
+            _settings with
+            {
+                LaunchpadAppIds = appIds
+                    .Where(appId => !string.IsNullOrWhiteSpace(appId))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToArray(),
+            },
+            cancellationToken);
     }
 
     internal async Task AddPinnedAppAsync(
@@ -191,6 +228,7 @@ public sealed class DockViewModel : IDisposable
         var normalized = settings with
         {
             IconSize = Math.Clamp(settings.IconSize, 48, 96),
+            MaxIconSize = Math.Clamp(settings.MaxIconSize, 64, 160),
             ItemSpacing = Math.Clamp(settings.ItemSpacing, 6, 24),
         };
 
@@ -213,6 +251,7 @@ public sealed class DockViewModel : IDisposable
         foreach (var item in Items)
         {
             item.IconSize = _settings.IconSize;
+            item.ShowRunningIndicator = _settings.ShowRunningIndicators;
         }
 
         SettingsChanged?.Invoke(this, EventArgs.Empty);
@@ -290,7 +329,10 @@ public sealed class DockViewModel : IDisposable
 
                 if (item is null)
                 {
-                    item = new DockItemViewModel(descriptor, _settings.IconSize);
+                    item = new DockItemViewModel(
+                        descriptor,
+                        _settings.IconSize,
+                        _settings.ShowRunningIndicators);
                     item.Windows = windows;
                 }
                 else

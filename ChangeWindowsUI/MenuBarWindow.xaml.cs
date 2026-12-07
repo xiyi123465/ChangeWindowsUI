@@ -60,9 +60,12 @@ internal sealed partial class MenuBarWindow : Window
 
     internal event EventHandler? ShellMenuRequested;
 
+    internal event EventHandler? LaunchpadRequested;
+
     internal void ShowMenuBar()
     {
         AppWindow.Show(true);
+        WindowChrome.RemoveSystemBorder(WindowNative.GetWindowHandle(this));
         PositionMenuBar();
         var windowHandle = WindowNative.GetWindowHandle(this);
         AppLog.Write(
@@ -147,6 +150,28 @@ internal sealed partial class MenuBarWindow : Window
         ClockText.Text = now.ToString(
             "M月d日 ddd HH:mm",
             CultureInfo.GetCultureInfo("zh-CN"));
+        UpdateSystemStatus(now);
+    }
+
+    private void UpdateSystemStatus(DateTimeOffset now)
+    {
+        var power = new NativeMethods.SystemPowerStatus();
+
+        if (NativeMethods.GetSystemPowerStatus(ref power)
+            && power.BatteryLifePercent != byte.MaxValue)
+        {
+            BatteryText.Text = $"{power.BatteryLifePercent}%";
+        }
+
+        var languageTag = Windows.Globalization.Language.CurrentInputMethodLanguageTag;
+        InputMethodText.Text = languageTag.StartsWith("zh", StringComparison.OrdinalIgnoreCase)
+            ? "中"
+            : "A";
+    }
+
+    private static async void OpenSettingsUri(string uri)
+    {
+        await Windows.System.Launcher.LaunchUriAsync(new Uri(uri));
     }
 
     private async Task RefreshApplicationMenuAsync()
@@ -345,5 +370,40 @@ internal sealed partial class MenuBarWindow : Window
     private void OnMissionControlClick(object sender, RoutedEventArgs eventArgs)
     {
         MissionControlRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnInputMethodClick(object sender, RoutedEventArgs eventArgs)
+    {
+        OpenSettingsUri("ms-settings:regionlanguage");
+    }
+
+    private void OnBluetoothClick(object sender, RoutedEventArgs eventArgs)
+    {
+        OpenSettingsUri("ms-settings:bluetooth");
+    }
+
+    private void OnNetworkClick(object sender, RoutedEventArgs eventArgs)
+    {
+        OpenSettingsUri("ms-settings:network-wifi");
+    }
+
+    private void OnVolumeClick(object sender, RoutedEventArgs eventArgs)
+    {
+        OpenSettingsUri("ms-settings:sound");
+    }
+
+    private void OnBatteryClick(object sender, RoutedEventArgs eventArgs)
+    {
+        OpenSettingsUri("ms-settings:batterysaver");
+    }
+
+    private void OnControlCenterClick(object sender, RoutedEventArgs eventArgs)
+    {
+        OpenSettingsUri("ms-settings:notifications");
+    }
+
+    private void OnLaunchpadClick(object sender, RoutedEventArgs eventArgs)
+    {
+        LaunchpadRequested?.Invoke(this, EventArgs.Empty);
     }
 }
