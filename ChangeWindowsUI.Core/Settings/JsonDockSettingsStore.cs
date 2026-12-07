@@ -1,9 +1,10 @@
 using System.Text.Json;
 using ChangeWindowsUI.Core.Models;
+using ChangeWindowsUI.Core.Services;
 
 namespace ChangeWindowsUI.Core.Settings;
 
-public sealed class JsonDockSettingsStore
+public sealed class JsonDockSettingsStore : ISettingsStore
 {
     private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web)
     {

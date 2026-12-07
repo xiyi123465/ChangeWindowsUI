@@ -1,45 +1,154 @@
-﻿using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Controls.Primitives;
-using Microsoft.UI.Xaml.Data;
-using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Navigation;
-using Microsoft.UI.Xaml.Shapes;
-using Windows.ApplicationModel;
-using Windows.ApplicationModel.Activation;
-using Windows.Foundation;
-using Windows.Foundation.Collections;
+using ChangeWindowsUI.Core.Settings;
+using ChangeWindowsUI.Services;
+using ChangeWindowsUI.ViewModels;
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Xaml;
 
-// To learn more about WinUI, the WinUI project structure,
-// and more about our project templates, see: http://aka.ms/winui-project-info.
+namespace ChangeWindowsUI;
 
-namespace ChangeWindowsUI
+public partial class App : Application
 {
-    /// <summary>
-    /// Provides application-specific behavior to supplement the default Application class.
-    /// </summary>
-    public partial class App : Application
+    private DockWindow? _dockWindow;
+    private SettingsWindow? _settingsWindow;
+    private WindowsWindowService? _windowService;
+    private WindowsTaskbarService? _taskbarService;
+    private TrayIconService? _trayIcon;
+    private DockViewModel? _viewModel;
+    private DispatcherQueueTimer? _taskbarMonitorTimer;
+    private readonly StartupTaskService _startupTaskService = new();
+    private bool _exiting;
+
+    public App()
     {
-        private Window? _window;
-
-        /// <summary>
-        /// Initializes the singleton application object.  This is the first line of authored code
-        /// executed, and as such is the logical equivalent of main() or WinMain().
-        /// </summary>
-        public App()
+        InitializeComponent();
+        UnhandledException += (_, eventArgs) =>
         {
-            InitializeComponent();
+            AppLog.Write("unhandled-exception", eventArgs.Exception.ToString());
+        };
+        AppDomain.CurrentDomain.UnhandledException += (_, eventArgs) =>
+        {
+            AppLog.Write("domain-unhandled-exception", eventArgs.ExceptionObject.ToString());
+        };
+    }
+
+    protected override async void OnLaunched(LaunchActivatedEventArgs args)
+    {
+        AppLog.Write("launch-started");
+        var catalog = new WindowsAppCatalogService();
+        _windowService = new WindowsWindowService(catalog);
+        _taskbarService = new WindowsTaskbarService(AppDataPaths.TaskbarRecoveryPath);
+        _viewModel = new DockViewModel(
+            catalog,
+            _windowService,
+            _taskbarService,
+            new JsonDockSettingsStore(),
+            AppDataPaths.SettingsPath,
+            new AppIconLoader(),
+            DispatcherQueue.GetForCurrentThread());
+
+        _dockWindow = new DockWindow(_viewModel, _windowService);
+        AppLog.Write("dock-window-created");
+        _dockWindow.Activate();
+
+        CreateTrayIcon();
+        AppLog.Write("tray-created", (_trayIcon is not null).ToString());
+
+        try
+        {
+            await _viewModel.InitializeAsync();
+            AppLog.Write("view-model-initialized");
+
+            if (_viewModel.Settings.TaskbarAutoHide)
+            {
+                _taskbarService.TrySetAutoHide(true);
+            }
+
+            StartTaskbarMonitor();
+            _dockWindow.ShowDock();
+            AppLog.Write("dock-shown");
+        }
+        catch (Exception exception)
+        {
+            AppLog.Write("launch-failed", exception.ToString());
+            throw;
+        }
+    }
+
+    private void CreateTrayIcon()
+    {
+        try
+        {
+            _trayIcon = new TrayIconService(
+                Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
+            _trayIcon.ShowDockRequested += (_, _) => ShowDock();
+            _trayIcon.SettingsRequested += (_, _) => ShowSettings();
+            _trayIcon.AnimationsToggled += (_, paused) =>
+            {
+                if (_viewModel is not null)
+                {
+                    _viewModel.AnimationsPaused = paused;
+                }
+            };
+            _trayIcon.ExitRequested += async (_, _) => await ExitAsync();
+        }
+        catch (Exception)
+        {
+            _trayIcon = null;
+        }
+    }
+
+    private void StartTaskbarMonitor()
+    {
+        var dispatcherQueue = DispatcherQueue.GetForCurrentThread();
+        _taskbarMonitorTimer = dispatcherQueue.CreateTimer();
+        _taskbarMonitorTimer.Interval = TimeSpan.FromSeconds(2);
+        _taskbarMonitorTimer.IsRepeating = true;
+        _taskbarMonitorTimer.Tick += (_, _) =>
+        {
+            if (_viewModel?.Settings.TaskbarAutoHide == true
+                && _taskbarService?.IsAutoHideEnabled == false)
+            {
+                _taskbarService.TrySetAutoHide(true);
+            }
+        };
+        _taskbarMonitorTimer.Start();
+    }
+
+    private void ShowDock()
+    {
+        _dockWindow?.ShowDock();
+    }
+
+    private void ShowSettings()
+    {
+        if (_viewModel is null)
+        {
+            return;
         }
 
-        /// <summary>
-        /// Invoked when the application is launched.
-        /// </summary>
-        /// <param name="args">Details about the launch request and process.</param>
-        protected override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
+        if (_settingsWindow is null)
         {
-            _window = new MainWindow();
-            _window.Activate();
+            _settingsWindow = new SettingsWindow(_viewModel, _startupTaskService);
+            _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         }
+
+        _settingsWindow.Activate();
+    }
+
+    private async Task ExitAsync()
+    {
+        if (_exiting)
+        {
+            return;
+        }
+
+        _exiting = true;
+        _taskbarMonitorTimer?.Stop();
+        _trayIcon?.Dispose();
+        _taskbarService?.RestoreOriginalState();
+        _viewModel?.Dispose();
+        _windowService?.Dispose();
+        await Task.CompletedTask;
+        Exit();
     }
 }

@@ -79,6 +79,7 @@ Testing/
 
 # Test artifacts
 TestResults/
+.test-artifacts/
 *.coverage
 *.coveragexml
 
