@@ -1,4 +1,5 @@
 using ChangeWindowsUI.Core.Settings;
+using ChangeWindowsUI.Core.Shell;
 using ChangeWindowsUI.Services;
 using ChangeWindowsUI.ViewModels;
 using Microsoft.UI.Dispatching;
@@ -16,6 +17,10 @@ public partial class App : Application
     private DockViewModel? _viewModel;
     private DispatcherQueueTimer? _taskbarMonitorTimer;
     private readonly StartupTaskService _startupTaskService = new();
+    private MenuBarWindow? _menuBarWindow;
+    private ShellCoordinator? _shellCoordinator;
+    private BrokerProcessLauncher? _brokerLauncher;
+    private IShellBrokerClient? _brokerClient;
     private Mutex? _singleInstanceMutex;
     private bool _exiting;
 
@@ -51,6 +56,23 @@ public partial class App : Application
 
         try
         {
+            if (args.Arguments.Contains("--safe-mode", StringComparison.OrdinalIgnoreCase))
+            {
+                var recoveryService = new WindowsTaskbarService(AppDataPaths.TaskbarRecoveryPath);
+                recoveryService.RestoreOriginalState();
+                recoveryService.Dispose();
+                AppLog.Write("safe-mode-restored");
+                Exit();
+                return;
+            }
+        }
+        catch (Exception exception)
+        {
+            AppLog.Write("safe-mode-restore-failed", exception.ToString());
+        }
+
+        try
+        {
             var catalog = new WindowsAppCatalogService();
             _windowService = new WindowsWindowService(catalog);
             _taskbarService = new WindowsTaskbarService(AppDataPaths.TaskbarRecoveryPath);
@@ -67,19 +89,41 @@ public partial class App : Application
             AppLog.Write("dock-window-created");
             _dockWindow.Activate();
 
+            _brokerLauncher = new BrokerProcessLauncher();
+            _brokerClient = await _brokerLauncher.StartAsync();
+            _menuBarWindow = new MenuBarWindow(
+                _viewModel,
+                _windowService,
+                _brokerClient);
+            _menuBarWindow.ShellMenuRequested += (_, _) => ShowSettings();
+            _menuBarWindow.Activate();
+            _shellCoordinator = new ShellCoordinator(
+                _dockWindow,
+                _menuBarWindow,
+                new WorkspaceShellViewModel(_brokerClient, _windowService, _viewModel),
+                _viewModel,
+                _windowService,
+                _brokerClient);
+
             CreateTrayIcon();
             AppLog.Write("tray-created", (_trayIcon is not null).ToString());
 
             await _viewModel.InitializeAsync();
             AppLog.Write("view-model-initialized");
 
-            if (_viewModel.Settings.TaskbarAutoHide)
+            if (_viewModel.Settings.TaskbarAutoHide
+                && !_viewModel.Settings.SystemSurfacesEnabled)
             {
                 _taskbarService.TrySetAutoHide(true);
             }
 
             StartTaskbarMonitor();
-            _dockWindow.ShowDock();
+            _shellCoordinator.Show();
+
+            if (_viewModel.Settings.SystemSurfacesEnabled)
+            {
+                await ApplySystemSurfacesAsync(true);
+            }
             AppLog.Write("dock-shown");
 
 #if DEBUG
@@ -87,6 +131,17 @@ public partial class App : Application
                 || Environment.GetEnvironmentVariable("CHANGEWINDOWSUI_OPEN_APP_PICKER") == "1")
             {
                 _dockWindow.ShowAppPicker();
+            }
+
+            if (args.Arguments.Contains("--mission-control", StringComparison.OrdinalIgnoreCase)
+                || Environment.GetEnvironmentVariable("CHANGEWINDOWS_OPEN_MISSION_CONTROL") == "1")
+            {
+                _shellCoordinator.ShowMissionControl();
+            }
+
+            if (Environment.GetEnvironmentVariable("CHANGEWINDOWS_OPEN_LAUNCHPAD") == "1")
+            {
+                _shellCoordinator.ShowLaunchpad();
             }
 #endif
         }
@@ -105,7 +160,10 @@ public partial class App : Application
             _trayIcon = new TrayIconService(
                 Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
             _trayIcon.ShowDockRequested += (_, _) => ShowDock();
+            _trayIcon.LaunchpadRequested += (_, _) => _shellCoordinator?.ShowLaunchpad();
             _trayIcon.SettingsRequested += (_, _) => ShowSettings();
+            _trayIcon.RestoreWindowsRequested += async (_, _) =>
+                await RestoreNativeShellAsync();
             _trayIcon.AnimationsToggled += (_, paused) =>
             {
                 if (_viewModel is not null)
@@ -130,6 +188,7 @@ public partial class App : Application
         _taskbarMonitorTimer.Tick += (_, _) =>
         {
             if (_viewModel?.Settings.TaskbarAutoHide == true
+                && _viewModel.Settings.SystemSurfacesEnabled == false
                 && _taskbarService?.IsAutoHideEnabled == false)
             {
                 _taskbarService.TrySetAutoHide(true);
@@ -138,9 +197,14 @@ public partial class App : Application
         _taskbarMonitorTimer.Start();
     }
 
-    private void ShowDock()
+    private async void ShowDock()
     {
-        _dockWindow?.ShowDock();
+        if (_viewModel?.Settings.SystemSurfacesEnabled == true)
+        {
+            await ApplySystemSurfacesAsync(true);
+        }
+
+        _shellCoordinator?.Show();
     }
 
     private void ShowSettings()
@@ -152,7 +216,10 @@ public partial class App : Application
 
         if (_settingsWindow is null)
         {
-            _settingsWindow = new SettingsWindow(_viewModel, _startupTaskService);
+            _settingsWindow = new SettingsWindow(
+                _viewModel,
+                _startupTaskService,
+                _brokerClient);
             _settingsWindow.Closed += (_, _) => _settingsWindow = null;
         }
 
@@ -169,13 +236,54 @@ public partial class App : Application
         _exiting = true;
         _taskbarMonitorTimer?.Stop();
         _trayIcon?.Dispose();
+        _shellCoordinator?.Dispose();
         _taskbarService?.RestoreOriginalState();
         _viewModel?.Dispose();
         _windowService?.Dispose();
+        if (_brokerClient is not null)
+        {
+            await _brokerClient.DisposeAsync();
+        }
+
+        if (_brokerLauncher is not null)
+        {
+            await _brokerLauncher.DisposeAsync();
+        }
+
         _singleInstanceMutex?.ReleaseMutex();
         _singleInstanceMutex?.Dispose();
         _singleInstanceMutex = null;
         await Task.CompletedTask;
         Exit();
+    }
+
+    private async Task RestoreNativeShellAsync()
+    {
+        await ApplySystemSurfacesAsync(false);
+        _shellCoordinator?.Hide();
+        _taskbarService?.RestoreOriginalState();
+        AppLog.Write("shell-paused");
+    }
+
+    private async Task ApplySystemSurfacesAsync(bool enabled)
+    {
+        if (_brokerClient is not { IsConnected: true })
+        {
+            return;
+        }
+
+        try
+        {
+            await _brokerClient.SendAsync(
+                BrokerMessageType.SystemState,
+                new SystemSurfaceControlMessage(enabled));
+        }
+        catch (Exception exception) when (
+            exception is IOException
+            or TimeoutException
+            or InvalidOperationException)
+        {
+            AppLog.Write("system-surface-change-failed", exception.ToString());
+        }
     }
 }

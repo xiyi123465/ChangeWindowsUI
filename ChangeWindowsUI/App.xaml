@@ -11,20 +11,26 @@
             </ResourceDictionary.MergedDictionaries>
             <ResourceDictionary.ThemeDictionaries>
                 <ResourceDictionary x:Key="Light">
-                    <SolidColorBrush x:Key="DockSurfaceOverlayBrush" Color="#42FFFFFF" />
-                    <SolidColorBrush x:Key="DockBorderBrush" Color="#30000000" />
+                    <SolidColorBrush x:Key="DockSurfaceOverlayBrush" Color="#80F6F7FA" />
+                    <SolidColorBrush x:Key="DockBorderBrush" Color="#38000000" />
                     <SolidColorBrush x:Key="DockIconFallbackBrush" Color="#12000000" />
                     <SolidColorBrush x:Key="DockIconFallbackStrokeBrush" Color="#22000000" />
                     <SolidColorBrush x:Key="DockRunningIndicatorBrush" Color="#A6000000" />
                     <SolidColorBrush x:Key="DockUtilityForegroundBrush" Color="#73000000" />
+                    <SolidColorBrush x:Key="MenuBarOverlayBrush" Color="#E6F2F4F7" />
+                    <SolidColorBrush x:Key="MenuBarBorderBrush" Color="#28000000" />
+                    <SolidColorBrush x:Key="MenuBarForegroundBrush" Color="#E6000000" />
                 </ResourceDictionary>
                 <ResourceDictionary x:Key="Dark">
-                    <SolidColorBrush x:Key="DockSurfaceOverlayBrush" Color="#4D14161B" />
-                    <SolidColorBrush x:Key="DockBorderBrush" Color="#40FFFFFF" />
+                    <SolidColorBrush x:Key="DockSurfaceOverlayBrush" Color="#8C1B1D22" />
+                    <SolidColorBrush x:Key="DockBorderBrush" Color="#48FFFFFF" />
                     <SolidColorBrush x:Key="DockIconFallbackBrush" Color="#18FFFFFF" />
                     <SolidColorBrush x:Key="DockIconFallbackStrokeBrush" Color="#30FFFFFF" />
                     <SolidColorBrush x:Key="DockRunningIndicatorBrush" Color="#B3FFFFFF" />
                     <SolidColorBrush x:Key="DockUtilityForegroundBrush" Color="#B3FFFFFF" />
+                    <SolidColorBrush x:Key="MenuBarOverlayBrush" Color="#E62B3038" />
+                    <SolidColorBrush x:Key="MenuBarBorderBrush" Color="#38FFFFFF" />
+                    <SolidColorBrush x:Key="MenuBarForegroundBrush" Color="#F2FFFFFF" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
         </ResourceDictionary>

@@ -88,6 +88,7 @@ public sealed class JsonDockSettingsStore : ISettingsStore
             return defaults;
         }
 
+        var isLegacy = settings.SchemaVersion < DockSettings.CurrentSchemaVersion;
         return settings with
         {
             SchemaVersion = DockSettings.CurrentSchemaVersion,
@@ -95,8 +96,40 @@ public sealed class JsonDockSettingsStore : ISettingsStore
                 .Where(appId => !string.IsNullOrWhiteSpace(appId))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray(),
-            IconSize = Math.Clamp(settings.IconSize, 40, 96),
-            ItemSpacing = Math.Clamp(settings.ItemSpacing, 0, 24),
+            IconSize = isLegacy
+                ? defaults.IconSize
+                : Math.Clamp(settings.IconSize, 48, 96),
+            MaxIconSize = isLegacy
+                ? defaults.MaxIconSize
+                : Math.Clamp(settings.MaxIconSize, 64, 160),
+            ItemSpacing = Math.Clamp(settings.ItemSpacing, 6, 24),
+            WorkspaceNames = (settings.WorkspaceNames ?? [])
+                .Where(name => !string.IsNullOrWhiteSpace(name))
+                .Distinct(StringComparer.CurrentCultureIgnoreCase)
+                .DefaultIfEmpty("工作区 1")
+                .ToArray(),
+            LaunchpadAppIds = (settings.LaunchpadAppIds ?? [])
+                .Where(appId => !string.IsNullOrWhiteSpace(appId))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray(),
+            LaunchpadFolders = NormalizeFolders(settings.LaunchpadFolders),
         };
+    }
+
+    private static IReadOnlyList<LaunchpadFolderDefinition> NormalizeFolders(
+        IReadOnlyList<LaunchpadFolderDefinition>? folders)
+    {
+        return (folders ?? [])
+            .Where(folder => !string.IsNullOrWhiteSpace(folder.Id))
+            .Select(folder => folder with
+            {
+                Name = string.IsNullOrWhiteSpace(folder.Name) ? "文件夹" : folder.Name.Trim(),
+                AppIds = (folder.AppIds ?? [])
+                    .Where(appId => !string.IsNullOrWhiteSpace(appId))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToArray(),
+            })
+            .Where(folder => folder.AppIds.Count > 0)
+            .ToArray();
     }
 }

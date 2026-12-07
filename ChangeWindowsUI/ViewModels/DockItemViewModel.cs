@@ -12,13 +12,18 @@ public sealed class DockItemViewModel : INotifyPropertyChanged
     private bool _isRunning;
     private bool _isPinned;
     private double _iconSize;
+    private bool _showRunningIndicator;
     private IReadOnlyList<WindowDescriptor> _windows = [];
 
-    internal DockItemViewModel(AppDescriptor app, double iconSize)
+    internal DockItemViewModel(
+        AppDescriptor app,
+        double iconSize,
+        bool showRunningIndicator)
     {
         App = app;
         _isPinned = app.IsPinned;
         _iconSize = iconSize;
+        _showRunningIndicator = showRunningIndicator;
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -76,7 +81,21 @@ public sealed class DockItemViewModel : INotifyPropertyChanged
         }
     }
 
-    public Visibility RunningVisibility => IsRunning ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility RunningVisibility => IsRunning && ShowRunningIndicator
+        ? Visibility.Visible
+        : Visibility.Collapsed;
+
+    public bool ShowRunningIndicator
+    {
+        get => _showRunningIndicator;
+        internal set
+        {
+            if (SetField(ref _showRunningIndicator, value))
+            {
+                OnPropertyChanged(nameof(RunningVisibility));
+            }
+        }
+    }
 
     public bool IsPinned
     {

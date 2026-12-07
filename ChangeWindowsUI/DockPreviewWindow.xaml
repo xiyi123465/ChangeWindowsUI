@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Window
+    x:Class="ChangeWindowsUI.DockPreviewWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Dock 窗口预览">
+    <Window.SystemBackdrop>
+        <DesktopAcrylicBackdrop />
+    </Window.SystemBackdrop>
+
+    <Grid
+        x:Name="RootGrid"
+        Background="Transparent"
+        PointerEntered="OnPointerEntered"
+        PointerExited="OnPointerExited">
+        <Border
+            Padding="12"
+            Background="#E61A1C22"
+            BorderBrush="#40FFFFFF"
+            BorderThickness="1"
+            CornerRadius="16">
+            <StackPanel Spacing="8">
+                <TextBlock
+                    x:Name="ApplicationNameText"
+                    FontSize="14"
+                    FontWeight="SemiBold"
+                    Foreground="White" />
+                <StackPanel
+                    x:Name="PreviewCards"
+                    Orientation="Horizontal"
+                    Spacing="8" />
+                <TextBlock
+                    FontSize="11"
+                    Foreground="#9FFFFFFF"
+                    Text="点击窗口恢复 · 移开隐藏预览" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</Window>

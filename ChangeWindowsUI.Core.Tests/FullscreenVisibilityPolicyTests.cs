@@ -30,4 +30,30 @@ public sealed class FullscreenVisibilityPolicyTests
             hasCaption: false,
             isMaximized: false));
     }
+
+    [Theory]
+    [InlineData("Progman")]
+    [InlineData("WorkerW")]
+    [InlineData("SHELLDLL_DefView")]
+    [InlineData("Shell_TrayWnd")]
+    [InlineData("Shell_SecondaryTrayWnd")]
+    public void Windows_desktop_shell_classes_are_never_treated_as_fullscreen(
+        string className)
+    {
+        Assert.False(FullscreenVisibilityPolicy.IsExclusiveFullscreen(
+            coversMonitor: true,
+            hasCaption: false,
+            isMaximized: false,
+            isShellWindow: FullscreenVisibilityPolicy.IsDesktopShellClass(className)));
+    }
+
+    [Fact]
+    public void A_fullscreen_application_can_still_hide_the_dock()
+    {
+        Assert.True(FullscreenVisibilityPolicy.IsExclusiveFullscreen(
+            coversMonitor: true,
+            hasCaption: false,
+            isMaximized: false,
+            isShellWindow: false));
+    }
 }

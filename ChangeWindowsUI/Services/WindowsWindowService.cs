@@ -101,10 +101,12 @@ internal sealed class WindowsWindowService : IWindowService
         };
         var isMaximized = NativeMethods.GetWindowPlacement(foreground, ref placement)
             && placement.ShowCommand == NativeMethods.SwShowMaximized;
+        var className = GetWindowClassName(foreground);
         return FullscreenVisibilityPolicy.IsExclusiveFullscreen(
             coversMonitor,
             hasCaption,
-            isMaximized);
+            isMaximized,
+            FullscreenVisibilityPolicy.IsDesktopShellClass(className));
     }
 
     public void Activate(WindowDescriptor window)
@@ -157,6 +159,15 @@ internal sealed class WindowsWindowService : IWindowService
     public void Minimize(WindowDescriptor window)
     {
         NativeMethods.ShowWindow(window.Handle, NativeMethods.SwMinimize);
+    }
+
+    public void Close(WindowDescriptor window)
+    {
+        NativeMethods.PostMessage(
+            window.Handle,
+            NativeMethods.WmClose,
+            nint.Zero,
+            nint.Zero);
     }
 
     public void Dispose()
@@ -302,6 +313,14 @@ internal sealed class WindowsWindowService : IWindowService
         {
             NativeMethods.CloseHandle(processHandle);
         }
+    }
+
+    private static string? GetWindowClassName(nint windowHandle)
+    {
+        var className = new StringBuilder(256);
+        return NativeMethods.GetClassName(windowHandle, className, className.Capacity) > 0
+            ? className.ToString()
+            : null;
     }
 
     private static string? TryGetPackageFamilyName(uint processId)

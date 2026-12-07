@@ -2,7 +2,7 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
-    <TargetPlatformMinVersion>10.0.22000.0</TargetPlatformMinVersion>
+    <TargetPlatformMinVersion>10.0.22621.0</TargetPlatformMinVersion>
     <RootNamespace>ChangeWindowsUI</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon Condition="Exists('Assets\AppIcon.ico')">Assets\AppIcon.ico</ApplicationIcon>
@@ -59,6 +59,35 @@
     <ProjectReference Include="..\ChangeWindowsUI.Core\ChangeWindowsUI.Core.csproj" />
   </ItemGroup>
 
+  <Target Name="BuildShellBroker" BeforeTargets="Build">
+    <MSBuild
+      Projects="$(MSBuildThisFileDirectory)..\ChangeWindowsUI.Broker\ChangeWindowsUI.Broker.csproj"
+      Targets="Build"
+      Properties="Configuration=$(Configuration);Platform=$(Platform);RuntimeIdentifier=win-x64" />
+  </Target>
+
+  <Target Name="CopyShellBroker" AfterTargets="Build">
+    <ItemGroup>
+      <_ShellBrokerFiles Include="$(MSBuildThisFileDirectory)..\ChangeWindowsUI.Broker\bin\$(Platform)\$(Configuration)\net10.0-windows10.0.26100.0\win-x64\**\*" />
+    </ItemGroup>
+    <Copy
+      SourceFiles="@(_ShellBrokerFiles)"
+      DestinationFiles="@(_ShellBrokerFiles->'$(OutDir)Broker\%(RecursiveDir)%(Filename)%(Extension)')"
+      SkipUnchangedFiles="true" />
+  </Target>
+
+  <Target Name="AddShellBrokerContent"
+          DependsOnTargets="BuildShellBroker"
+          BeforeTargets="AssignTargetPaths">
+    <ItemGroup>
+      <_ShellBrokerPackageFiles Include="$(MSBuildThisFileDirectory)..\ChangeWindowsUI.Broker\bin\$(Platform)\$(Configuration)\net10.0-windows10.0.26100.0\win-x64\**\*" />
+      <Content Include="@(_ShellBrokerPackageFiles)">
+        <TargetPath>Broker\%(_ShellBrokerPackageFiles.RecursiveDir)%(_ShellBrokerPackageFiles.Filename)%(_ShellBrokerPackageFiles.Extension)</TargetPath>
+        <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      </Content>
+    </ItemGroup>
+  </Target>
+
   <!--
     Defining the "HasPackageAndPublishMenuAddedByProject" property here allows the Solution
     Explorer "Package and Publish" context menu entry to be enabled for this project even if
@@ -74,5 +103,7 @@
     <PublishReadyToRun Condition="'$(Configuration)' != 'Debug'">True</PublishReadyToRun>
     <PublishTrimmed Condition="'$(Configuration)' == 'Debug'">False</PublishTrimmed>
     <PublishTrimmed Condition="'$(Configuration)' != 'Debug'">False</PublishTrimmed>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+    <DebugSymbols Condition="'$(Configuration)' == 'Release'">false</DebugSymbols>
   </PropertyGroup>
 </Project>

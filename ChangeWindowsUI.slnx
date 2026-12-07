@@ -4,6 +4,7 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
+  <Project Path="ChangeWindowsUI.Broker/ChangeWindowsUI.Broker.csproj" />
   <Project Path="ChangeWindowsUI.Core.Tests/ChangeWindowsUI.Core.Tests.csproj" />
   <Project Path="ChangeWindowsUI.Core/ChangeWindowsUI.Core.csproj" />
   <Project Path="ChangeWindowsUI/ChangeWindowsUI.csproj">

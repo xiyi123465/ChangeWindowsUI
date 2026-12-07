@@ -1,0 +1,324 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Window
+    x:Class="ChangeWindowsUI.LaunchpadWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:ChangeWindowsUI.ViewModels"
+    Title="启动台">
+    <Window.SystemBackdrop>
+        <DesktopAcrylicBackdrop />
+    </Window.SystemBackdrop>
+
+    <Grid
+        x:Name="RootGrid"
+        Padding="42,30,42,24">
+        <Grid.Background>
+            <LinearGradientBrush
+                StartPoint="0,0"
+                EndPoint="1,1">
+                <GradientStop Color="#F20A2338" Offset="0" />
+                <GradientStop Color="#F20B4A68" Offset="0.48" />
+                <GradientStop Color="#F2143042" Offset="1" />
+            </LinearGradientBrush>
+        </Grid.Background>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Grid
+            Width="420"
+            HorizontalAlignment="Center">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBox
+                x:Name="SearchBox"
+                Height="42"
+                Padding="16,8"
+                Background="#32FFFFFF"
+                BorderBrush="#38FFFFFF"
+                BorderThickness="1"
+                CornerRadius="21"
+                FontSize="16"
+                PlaceholderText="搜索应用"
+                TextChanged="OnSearchTextChanged" />
+            <Button
+                Grid.Column="1"
+                Width="42"
+                Height="42"
+                Margin="10,0,0,0"
+                Background="#20FFFFFF"
+                BorderThickness="0"
+                Click="OnCloseClick"
+                CornerRadius="12"
+                ToolTipService.ToolTip="关闭启动台">
+                <FontIcon
+                    FontSize="15"
+                    Foreground="White"
+                    Glyph="&#xE711;" />
+            </Button>
+        </Grid>
+
+        <GridView
+            x:Name="AppGrid"
+            Grid.Row="1"
+            Margin="0,24,0,12"
+            HorizontalAlignment="Center"
+            HorizontalContentAlignment="Center"
+            CanDragItems="True"
+            DragItemsStarting="OnAppDragStarting"
+            IsItemClickEnabled="True"
+            ItemClick="OnAppItemClick"
+            SelectionMode="None">
+            <GridView.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <ItemsWrapGrid
+                        MaximumRowsOrColumns="7"
+                        Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+            </GridView.ItemsPanel>
+            <GridView.ItemTemplate>
+                <DataTemplate x:DataType="vm:LaunchpadTileViewModel">
+                    <Grid
+                        Width="118"
+                        Height="122"
+                        AllowDrop="True"
+                        AutomationProperties.Name="{x:Bind DisplayName}"
+                        DragOver="OnAppDragOver"
+                        Drop="OnAppDrop"
+                        RightTapped="OnAppRightTapped">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="88" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Image
+                            Width="78"
+                            Height="78"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Source="{x:Bind Icon, Mode=OneWay}"
+                            Stretch="Uniform"
+                            Visibility="{x:Bind IconVisibility, Mode=OneWay}" />
+                        <Border
+                            Width="78"
+                            Height="78"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Background="#24FFFFFF"
+                            BorderBrush="#38FFFFFF"
+                            BorderThickness="1"
+                            CornerRadius="18"
+                            Visibility="{x:Bind FallbackVisibility, Mode=OneWay}">
+                            <TextBlock
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                FontSize="28"
+                                FontWeight="SemiBold"
+                                Foreground="White"
+                                Text="{x:Bind Initial}" />
+                        </Border>
+                        <Border
+                            Width="78"
+                            Height="78"
+                            HorizontalAlignment="Center"
+                            VerticalAlignment="Center"
+                            Background="#38FFFFFF"
+                            BorderBrush="#50FFFFFF"
+                            BorderThickness="1"
+                            CornerRadius="18"
+                            Visibility="{x:Bind FolderVisibility}">
+                            <Grid>
+                                <FontIcon
+                                    FontSize="36"
+                                    Foreground="White"
+                                    Glyph="&#xE8B7;" />
+                                <Border
+                                    MinWidth="22"
+                                    Height="22"
+                                    Margin="0,0,7,7"
+                                    Padding="4,0"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Bottom"
+                                    Background="#C0000000"
+                                    CornerRadius="11">
+                                    <TextBlock
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        FontSize="10"
+                                        Foreground="White"
+                                        Text="{x:Bind FolderCount}" />
+                                </Border>
+                            </Grid>
+                        </Border>
+                        <TextBlock
+                            Grid.Row="1"
+                            HorizontalAlignment="Center"
+                            FontSize="12"
+                            Foreground="White"
+                            MaxLines="2"
+                            Text="{x:Bind DisplayName}"
+                            TextAlignment="Center"
+                            TextTrimming="CharacterEllipsis" />
+                    </Grid>
+                </DataTemplate>
+            </GridView.ItemTemplate>
+        </GridView>
+
+        <Grid
+            x:Name="FolderOverlay"
+            Grid.RowSpan="3"
+            Background="#E6090B10"
+            Canvas.ZIndex="10"
+            Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Grid Margin="36,28">
+                <TextBlock
+                    x:Name="FolderTitleText"
+                    VerticalAlignment="Center"
+                    FontSize="28"
+                    FontWeight="SemiBold"
+                    Foreground="White"
+                    Text="文件夹" />
+                <Button
+                    Width="38"
+                    Height="38"
+                    HorizontalAlignment="Right"
+                    Background="#22FFFFFF"
+                    BorderThickness="0"
+                    Click="OnCloseFolderClick"
+                    CornerRadius="12">
+                    <FontIcon
+                        FontSize="14"
+                        Foreground="White"
+                        Glyph="&#xE711;" />
+                </Button>
+            </Grid>
+            <ItemsControl
+                x:Name="FolderItemsControl"
+                Grid.Row="1"
+                Margin="36,0,36,28"
+                HorizontalAlignment="Center"
+                HorizontalContentAlignment="Center">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <ItemsWrapGrid
+                            MaximumRowsOrColumns="7"
+                            Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:AppPickerItemViewModel">
+                        <Button
+                            Width="118"
+                            Height="122"
+                            Padding="0"
+                            AutomationProperties.Name="{x:Bind DisplayName}"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            Click="OnFolderItemClick"
+                            RightTapped="OnFolderItemRightTapped">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="88" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <Image
+                                    Width="78"
+                                    Height="78"
+                                    Source="{x:Bind Icon, Mode=OneWay}"
+                                    Stretch="Uniform"
+                                    Visibility="{x:Bind IconVisibility, Mode=OneWay}" />
+                                <Border
+                                    Width="78"
+                                    Height="78"
+                                    Background="#24FFFFFF"
+                                    BorderBrush="#38FFFFFF"
+                                    BorderThickness="1"
+                                    CornerRadius="18"
+                                    Visibility="{x:Bind FallbackVisibility, Mode=OneWay}">
+                                    <TextBlock
+                                        HorizontalAlignment="Center"
+                                        VerticalAlignment="Center"
+                                        FontSize="28"
+                                        Foreground="White"
+                                        Text="{x:Bind Initial}" />
+                                </Border>
+                                <TextBlock
+                                    Grid.Row="1"
+                                    HorizontalAlignment="Center"
+                                    FontSize="12"
+                                    Foreground="White"
+                                    MaxLines="2"
+                                    Text="{x:Bind DisplayName}"
+                                    TextAlignment="Center" />
+                            </Grid>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Grid>
+
+        <Grid Grid.Row="2">
+            <TextBlock
+                x:Name="StatusText"
+                VerticalAlignment="Center"
+                FontSize="12"
+                Foreground="#AFFFFFFF" />
+            <StackPanel
+                HorizontalAlignment="Center"
+                Orientation="Horizontal"
+                Spacing="8">
+                <Button
+                    Width="28"
+                    Height="28"
+                    Padding="0"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Click="OnPreviousPageClick">
+                    <FontIcon
+                        FontSize="13"
+                        Foreground="White"
+                        Glyph="&#xE76B;" />
+                </Button>
+                <TextBlock
+                    x:Name="PageIndicatorText"
+                    MinWidth="56"
+                    VerticalAlignment="Center"
+                    FontSize="12"
+                    Foreground="White"
+                    Text="1 / 1"
+                    TextAlignment="Center" />
+                <Button
+                    Width="28"
+                    Height="28"
+                    Padding="0"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Click="OnNextPageClick">
+                    <FontIcon
+                        FontSize="13"
+                        Foreground="White"
+                        Glyph="&#xE76C;" />
+                </Button>
+            </StackPanel>
+            <TextBlock
+                HorizontalAlignment="Right"
+                VerticalAlignment="Center"
+                FontSize="12"
+                Foreground="#8FFFFFFF"
+                Text="拖拽图标排序 · Esc 关闭" />
+        </Grid>
+
+        <Grid.KeyboardAccelerators>
+            <KeyboardAccelerator
+                Invoked="OnEscapeInvoked"
+                Key="Escape" />
+        </Grid.KeyboardAccelerators>
+    </Grid>
+</Window>

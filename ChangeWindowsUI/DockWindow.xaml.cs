@@ -11,6 +11,7 @@ using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
 using Windows.Foundation;
@@ -27,6 +28,11 @@ internal sealed partial class DockWindow : Window
     private bool _suppressNextClick;
     private DockItemViewModel? _activeDragItem;
     private readonly DispatcherQueueTimer _visibilityTimer;
+    private readonly DispatcherQueueTimer _hoverTimer;
+    private readonly DispatcherQueueTimer _previewHideTimer;
+    private Button? _hoverButton;
+    private DockItemViewModel? _hoverItem;
+    private DockPreviewWindow? _previewWindow;
     private bool _windowHidden;
     private DateTimeOffset _forceVisibleUntil;
     private bool? _lastFullscreenState;
@@ -49,20 +55,51 @@ internal sealed partial class DockWindow : Window
         _visibilityTimer.IsRepeating = true;
         _visibilityTimer.Tick += (_, _) => UpdateVisibility();
         _visibilityTimer.Start();
+
+        _hoverTimer = DispatcherQueue.CreateTimer();
+        _hoverTimer.Interval = TimeSpan.FromMilliseconds(520);
+        _hoverTimer.IsRepeating = false;
+        _hoverTimer.Tick += (_, _) => ShowWindowPreview();
+
+        _previewHideTimer = DispatcherQueue.CreateTimer();
+        _previewHideTimer.Interval = TimeSpan.FromMilliseconds(260);
+        _previewHideTimer.IsRepeating = false;
+        _previewHideTimer.Tick += (_, _) =>
+        {
+            if (_previewWindow is { PointerInside: false })
+            {
+                _previewWindow.HidePreview();
+            }
+        };
     }
 
     internal DockViewModel ViewModel { get; }
 
     internal IWindowService WindowService { get; }
 
+    internal event EventHandler? MissionControlRequested;
+
+    internal event EventHandler? WorkspacesRequested;
+
+    internal event EventHandler? LaunchpadRequested;
+
     internal void ShowDock()
     {
         _forceVisibleUntil = DateTimeOffset.UtcNow.AddSeconds(5);
         _windowHidden = false;
+        _visibilityTimer.Start();
         AppWindow.Show(false);
+        WindowChrome.RemoveSystemBorder(WindowNative.GetWindowHandle(this));
         PositionDock();
         var windowHandle = WindowNative.GetWindowHandle(this);
         AppLog.Write("dock-visible", NativeMethods.IsWindowVisible(windowHandle).ToString());
+    }
+
+    internal void HideDock()
+    {
+        _visibilityTimer.Stop();
+        _windowHidden = true;
+        AppWindow.Hide();
     }
 
     internal void ShowAppPicker()
@@ -81,13 +118,17 @@ internal sealed partial class DockWindow : Window
     private void ConfigureWindow()
     {
         var windowHandle = WindowNative.GetWindowHandle(this);
+        AppWindow.IsShownInSwitchers = false;
         var extendedStyle = NativeMethods.GetWindowLongPtr(
             windowHandle,
             NativeMethods.GwlExStyle).ToInt64();
         NativeMethods.SetWindowLongPtr(
             windowHandle,
             NativeMethods.GwlExStyle,
-            (nint)(extendedStyle | NativeMethods.WsExToolWindow));
+            (nint)(extendedStyle
+                | NativeMethods.WsExToolWindow
+                | NativeMethods.WsExNoActivate));
+        WindowChrome.RemoveSystemBorder(windowHandle);
 
         if (AppWindow.Presenter is OverlappedPresenter presenter)
         {
@@ -97,6 +138,8 @@ internal sealed partial class DockWindow : Window
             presenter.IsMinimizable = false;
             presenter.IsAlwaysOnTop = true;
         }
+
+        ApplyDisplayMode();
     }
 
     private void OnRootLoaded(object sender, RoutedEventArgs eventArgs)
@@ -111,6 +154,7 @@ internal sealed partial class DockWindow : Window
         {
             PositionDock();
             UpdateDockPanelSpacing();
+            ApplyDisplayMode();
 
             if (ViewModel.Settings.ReduceMotion || ViewModel.AnimationsPaused)
             {
@@ -153,7 +197,8 @@ internal sealed partial class DockWindow : Window
         var metrics = DockLayoutMetrics.Calculate(
             ViewModel.Items.Count,
             ViewModel.Settings.IconSize,
-            ViewModel.Settings.ItemSpacing);
+            ViewModel.Settings.ItemSpacing,
+            utilityButtonCount: 4);
         var width = Math.Min(
             Math.Max((int)(220 * scale), (int)(metrics.Width * scale)),
             displayArea.WorkArea.Width - (int)(24 * scale));
@@ -169,7 +214,10 @@ internal sealed partial class DockWindow : Window
         AppLog.Write(
             "dock-position",
             $"left={left},top={top},width={width},height={height},scale={scale},work={displayArea.WorkArea}");
-        ApplyPillRegion(width, height, (int)(22 * scale));
+        ApplyPillRegion(
+            width,
+            height,
+            (int)Math.Round(DockLayoutMetrics.SurfaceCornerRadius * scale));
     }
 
     private void ApplyPillRegion(int width, int height, int radius)
@@ -178,8 +226,8 @@ internal sealed partial class DockWindow : Window
         var region = NativeMethods.CreateRoundRectRgn(
             0,
             0,
-            width + 1,
-            height + 1,
+            width,
+            height,
             radius * 2,
             radius * 2);
 
@@ -211,7 +259,13 @@ internal sealed partial class DockWindow : Window
             AppLog.Write("dock-fullscreen-state", fullscreen.ToString());
         }
 
-        var requiresEdgeReveal = ViewModel.Settings.DockAutoHide || fullscreen;
+        var displayMode = ViewModel.Settings.DockDisplayMode;
+        var requiresEdgeReveal = displayMode switch
+        {
+            DockDisplayMode.AlwaysVisible => false,
+            DockDisplayMode.Hotkey => true,
+            _ => fullscreen,
+        };
         var nearBottom = IsCursorNearPrimaryBottom();
 
         if (requiresEdgeReveal && !nearBottom)
@@ -259,8 +313,18 @@ internal sealed partial class DockWindow : Window
             return;
         }
 
+        var useGenie = ViewModel.Settings.EnableGenieMinimize
+            && !ViewModel.Settings.ReduceMotion
+            && !ViewModel.AnimationsPaused;
         PlayBounce(button);
-        await ViewModel.HandleAppClickAsync(item);
+        var command = await ViewModel.HandleAppClickAsync(item, useGenie);
+
+        if (command.Kind == DockActionKind.Minimize
+            && command.TargetWindow is not null
+            && useGenie)
+        {
+            await PlayWindowGenieAsync(command.TargetWindow, button);
+        }
     }
 
     private void OnAddAppClick(object sender, RoutedEventArgs eventArgs)
@@ -268,11 +332,39 @@ internal sealed partial class DockWindow : Window
         ShowAppPicker();
     }
 
+    private void OnMissionControlClick(object sender, RoutedEventArgs eventArgs)
+    {
+        MissionControlRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnLaunchpadClick(object sender, RoutedEventArgs eventArgs)
+    {
+        LaunchpadRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnWorkspacesClick(object sender, RoutedEventArgs eventArgs)
+    {
+        WorkspacesRequested?.Invoke(this, EventArgs.Empty);
+    }
+
     private void UpdateDockPanelSpacing()
     {
         if (DockItems.ItemsPanelRoot is StackPanel panel)
         {
             panel.Spacing = ViewModel.Settings.ItemSpacing;
+        }
+
+        RunAppSeparator.Visibility = ViewModel.Settings.ShowRunAppSeparator
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+    }
+
+    private void ApplyDisplayMode()
+    {
+        if (AppWindow.Presenter is OverlappedPresenter presenter)
+        {
+            presenter.IsAlwaysOnTop =
+                ViewModel.Settings.DockDisplayMode != DockDisplayMode.BottomLayer;
         }
     }
 
@@ -340,12 +432,16 @@ internal sealed partial class DockWindow : Window
         }
 
         var pointerPosition = eventArgs.GetCurrentPoint(DockItems).Position;
-        var amplitude = ViewModel.Settings.AnimationIntensity switch
+        var intensityFactor = ViewModel.Settings.AnimationIntensity switch
         {
-            AnimationIntensity.Dramatic => 0.34,
-            AnimationIntensity.Subtle => 0.14,
-            _ => 0.32,
+            AnimationIntensity.Dramatic => 0.7,
+            AnimationIntensity.Subtle => 0.25,
+            _ => 0.45,
         };
+        var configuredMagnification = Math.Max(
+            0,
+            ViewModel.Settings.MaxIconSize / ViewModel.Settings.IconSize - 1);
+        var amplitude = Math.Min(0.55, configuredMagnification * intensityFactor);
         var influenceRadius = Math.Max(96, ViewModel.Settings.IconSize * 2.2);
 
         for (var index = 0; index < ViewModel.Items.Count; index++)
@@ -369,6 +465,7 @@ internal sealed partial class DockWindow : Window
     private void OnDockPointerExited(object sender, PointerRoutedEventArgs eventArgs)
     {
         ResetDockMagnification();
+        SchedulePreviewHide();
     }
 
     private void ResetDockMagnification(bool animated = true)
@@ -467,6 +564,165 @@ internal sealed partial class DockWindow : Window
         _dragArmed = false;
         _suppressNextClick = false;
         button.CapturePointer(eventArgs.Pointer);
+    }
+
+    private void OnDockItemPointerEntered(object sender, PointerRoutedEventArgs eventArgs)
+    {
+        if (!ViewModel.Settings.EnableWindowPreviews
+            || sender is not Button { DataContext: DockItemViewModel item } button
+            || item.Windows.Count == 0)
+        {
+            return;
+        }
+
+        _hoverButton = button;
+        _hoverItem = item;
+        _hoverTimer.Stop();
+        _hoverTimer.Start();
+    }
+
+    private void OnDockItemPointerExited(object sender, PointerRoutedEventArgs eventArgs)
+    {
+        _hoverTimer.Stop();
+        _hoverButton = null;
+        _hoverItem = null;
+        SchedulePreviewHide();
+    }
+
+    private void ShowWindowPreview()
+    {
+        if (_hoverButton is null || _hoverItem is null)
+        {
+            return;
+        }
+
+        if (RootGrid.XamlRoot is null)
+        {
+            return;
+        }
+
+        var scale = RootGrid.XamlRoot.RasterizationScale;
+        var transform = _hoverButton.TransformToVisual(RootGrid);
+        var bounds = transform.TransformBounds(new Rect(
+            0,
+            0,
+            _hoverButton.ActualWidth,
+            _hoverButton.ActualHeight));
+        var dockPosition = AppWindow.Position;
+        var dockBounds = new RectInt32(
+            dockPosition.X,
+            dockPosition.Y,
+            AppWindow.Size.Width,
+            AppWindow.Size.Height);
+        var iconBounds = new RectInt32(
+            dockPosition.X + (int)Math.Round(bounds.X * scale),
+            dockPosition.Y + (int)Math.Round(bounds.Y * scale),
+            Math.Max(1, (int)Math.Round(bounds.Width * scale)),
+            Math.Max(1, (int)Math.Round(bounds.Height * scale)));
+        var workArea = DisplayArea.Primary.WorkArea;
+        _previewWindow ??= new DockPreviewWindow(WindowService);
+        _previewWindow.ShowFor(
+            _hoverItem,
+            iconBounds,
+            dockBounds,
+            new RectInt32(
+                workArea.X,
+                workArea.Y,
+                workArea.Width,
+                workArea.Height),
+            scale);
+    }
+
+    private void SchedulePreviewHide()
+    {
+        _previewHideTimer.Stop();
+        _previewHideTimer.Start();
+    }
+
+    private static void PlayMinimizeToDockAnimation(FrameworkElement element)
+    {
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        var compositor = visual.Compositor;
+        visual.CenterPoint = new Vector3(
+            (float)element.ActualWidth / 2,
+            (float)element.ActualHeight,
+            0);
+        var animation = compositor.CreateVector3KeyFrameAnimation();
+        animation.InsertKeyFrame(
+            0.35f,
+            new Vector3(0.92f, 0.65f, 1),
+            compositor.CreateCubicBezierEasingFunction(
+                new Vector2(0.2f, 0.8f),
+                new Vector2(0.2f, 1)));
+        animation.InsertKeyFrame(1, Vector3.One);
+        animation.Duration = TimeSpan.FromMilliseconds(300);
+        visual.StartAnimation("Scale", animation);
+    }
+
+    private async Task PlayWindowGenieAsync(
+        WindowDescriptor window,
+        FrameworkElement dockItem)
+    {
+        if (!NativeMethods.GetWindowRect(window.Handle, out var sourceRect)
+            || RootGrid.XamlRoot is null)
+        {
+            WindowService.Minimize(window);
+            PlayMinimizeToDockAnimation(dockItem);
+            return;
+        }
+
+        var scale = RootGrid.XamlRoot.RasterizationScale;
+        var transform = dockItem.TransformToVisual(RootGrid);
+        var localBounds = transform.TransformBounds(new Rect(
+            0,
+            0,
+            dockItem.ActualWidth,
+            dockItem.ActualHeight));
+        var dockPosition = AppWindow.Position;
+        var targetLeft = dockPosition.X + (int)Math.Round(localBounds.X * scale);
+        var targetTop = dockPosition.Y + (int)Math.Round(localBounds.Y * scale);
+        var targetWidth = Math.Max(18, (int)Math.Round(localBounds.Width * scale));
+        var targetHeight = Math.Max(18, (int)Math.Round(localBounds.Height * scale));
+        using var overlay = new DwmThumbnailWindow(
+            nint.Zero,
+            window.Handle.ToInt64(),
+            topLevel: true);
+
+        if (!overlay.IsAvailable)
+        {
+            WindowService.Minimize(window);
+            PlayMinimizeToDockAnimation(dockItem);
+            return;
+        }
+
+        var startWidth = Math.Max(1, sourceRect.Right - sourceRect.Left);
+        var startHeight = Math.Max(1, sourceRect.Bottom - sourceRect.Top);
+        overlay.Place(sourceRect.Left, sourceRect.Top, startWidth, startHeight);
+        WindowService.Minimize(window);
+        const int frameCount = 16;
+
+        for (var frame = 1; frame <= frameCount; frame++)
+        {
+            var progress = (double)frame / frameCount;
+            var eased = progress * progress * (3 - 2 * progress);
+            var neck = Math.Sin(progress * Math.PI) * 24 * scale;
+            var width = (int)Math.Round(
+                startWidth + (targetWidth - startWidth) * eased);
+            var height = (int)Math.Round(
+                startHeight + (targetHeight - startHeight) * eased);
+            var centerX = sourceRect.Left + startWidth / 2d
+                + (targetLeft + targetWidth / 2d
+                    - (sourceRect.Left + startWidth / 2d)) * eased;
+            var top = sourceRect.Top
+                + (targetTop - sourceRect.Top) * eased
+                + neck;
+            overlay.Place(
+                (int)Math.Round(centerX - width / 2d),
+                (int)Math.Round(top),
+                width,
+                height);
+            await Task.Delay(16);
+        }
     }
 
     private void OnDockItemPointerMoved(object sender, PointerRoutedEventArgs eventArgs)
