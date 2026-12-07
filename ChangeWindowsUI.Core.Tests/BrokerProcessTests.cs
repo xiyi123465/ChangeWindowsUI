@@ -1,0 +1,209 @@
+using System.Diagnostics;
+using System.IO.Pipes;
+using System.Text.Json;
+using ChangeWindowsUI.Broker;
+using ChangeWindowsUI.Core.Shell;
+
+namespace ChangeWindowsUI.Core.Tests;
+
+public sealed class BrokerProcessTests
+{
+    [Fact]
+    public async Task Real_broker_process_completes_handshake_and_heartbeat()
+    {
+        var pipeName = CreatePipeName();
+        await using var broker = await BrokerProcess.StartAsync(pipeName);
+        await using var client = new ShellBrokerClient(pipeName);
+
+        var session = await client.ConnectAsync();
+        var heartbeat = await client.SendAsync(
+            BrokerMessageType.Heartbeat,
+            new HeartbeatMessage(DateTimeOffset.UtcNow));
+
+        Assert.Equal(broker.ProcessId, session.BrokerProcessId);
+        Assert.Equal(BrokerMessageType.Heartbeat, heartbeat.Type);
+        Assert.True(client.IsConnected);
+    }
+
+    [Fact]
+    public async Task Broker_rejects_a_duplicate_process()
+    {
+        var pipeName = CreatePipeName();
+        await using var first = await BrokerProcess.StartAsync(pipeName);
+        using var second = BrokerProcess.Create(pipeName);
+        second.Start();
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        await second.WaitForExitAsync(timeout.Token);
+
+        Assert.Equal(2, second.ExitCode);
+    }
+
+    [Fact]
+    public async Task Client_connect_can_be_cancelled()
+    {
+        var client = new ShellBrokerClient(CreatePipeName());
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMilliseconds(150));
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => client.ConnectAsync(timeout.Token));
+
+        await client.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task Invalid_protocol_version_returns_a_protocol_error()
+    {
+        var pipeName = CreatePipeName();
+        await using var broker = await BrokerProcess.StartAsync(pipeName);
+        await using var pipe = new NamedPipeClientStream(
+            ".",
+            pipeName,
+            PipeDirection.InOut,
+            PipeOptions.Asynchronous);
+        await pipe.ConnectAsync(3000);
+
+        var json = JsonSerializer.SerializeToUtf8Bytes(new
+        {
+            protocolVersion = BrokerProtocol.CurrentVersion + 1,
+            requestId = Guid.NewGuid().ToString("N"),
+            type = "heartbeat",
+            payload = new { },
+        });
+        var frame = new byte[sizeof(int) + json.Length];
+        BitConverter.TryWriteBytes(frame.AsSpan(0, sizeof(int)), json.Length);
+        json.CopyTo(frame.AsSpan(sizeof(int)));
+        await pipe.WriteAsync(frame);
+        await pipe.FlushAsync();
+
+        var decoder = new BrokerFrameCodec();
+        var buffer = new byte[4096];
+        var count = await pipe.ReadAsync(buffer);
+        decoder.Append(buffer.AsSpan(0, count));
+        Assert.True(decoder.TryRead(out var response));
+        Assert.Equal(BrokerMessageType.Error, response!.Type);
+        var error = response.Payload.Deserialize<BrokerErrorMessage>(
+            BrokerProtocol.SerializerOptions);
+        Assert.Equal("protocol", error!.Code);
+    }
+
+    [Fact]
+    public async Task Broker_accepts_a_new_client_after_the_first_disconnects()
+    {
+        var pipeName = CreatePipeName();
+        await using var broker = await BrokerProcess.StartAsync(pipeName);
+
+        await using (var first = new ShellBrokerClient(pipeName))
+        {
+            await first.ConnectAsync();
+        }
+
+        await using var second = new ShellBrokerClient(pipeName);
+        var session = await second.ConnectAsync();
+
+        Assert.Equal(broker.ProcessId, session.BrokerProcessId);
+    }
+
+    private static string CreatePipeName()
+    {
+        return $"{BrokerPipeNames.GetForCurrentUser()}.Test.{Guid.NewGuid():N}";
+    }
+
+    private sealed class BrokerProcess : IAsyncDisposable
+    {
+        private BrokerProcess(Process process)
+        {
+            Process = process;
+        }
+
+        private Process Process { get; }
+
+        public int ProcessId => Process.Id;
+
+        public static Process Create(string pipeName)
+        {
+            var assemblyPath = typeof(BrokerRuntime).Assembly.Location;
+            var startInfo = new ProcessStartInfo("dotnet")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            };
+            startInfo.ArgumentList.Add(assemblyPath);
+            startInfo.ArgumentList.Add("--pipe-name");
+            startInfo.ArgumentList.Add(pipeName);
+            startInfo.ArgumentList.Add("--parent-pid");
+            startInfo.ArgumentList.Add(Environment.ProcessId.ToString());
+            return new Process { StartInfo = startInfo };
+        }
+
+        public static async Task<BrokerProcess> StartAsync(string pipeName)
+        {
+            var process = Create(pipeName);
+            process.Start();
+            var wrapper = new BrokerProcess(process);
+
+            try
+            {
+                await WaitForPipeAsync(pipeName);
+                return wrapper;
+            }
+            catch
+            {
+                await wrapper.DisposeAsync();
+                throw;
+            }
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            if (!Process.HasExited)
+            {
+                using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+
+                try
+                {
+                    await using var client = new ShellBrokerClient(
+                        Process.StartInfo.ArgumentList[2]);
+                    await client.ConnectAsync(timeout.Token);
+                    await client.SendAsync(
+                        BrokerMessageType.Shutdown,
+                        new BrokerErrorMessage("test", "Test completed."),
+                        timeout.Token);
+                    await Process.WaitForExitAsync(timeout.Token);
+                }
+                catch
+                {
+                    if (!Process.HasExited)
+                    {
+                        Process.Kill(entireProcessTree: true);
+                    }
+                }
+            }
+
+            Process.Dispose();
+        }
+
+        private static async Task WaitForPipeAsync(string pipeName)
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+
+            while (!timeout.IsCancellationRequested)
+            {
+                try
+                {
+                    await using var probe = new NamedPipeClientStream(
+                        ".",
+                        pipeName,
+                        PipeDirection.InOut,
+                        PipeOptions.Asynchronous);
+                    await probe.ConnectAsync(100, timeout.Token);
+                    return;
+                }
+                catch (TimeoutException)
+                {
+                    await Task.Delay(50, timeout.Token);
+                }
+            }
+        }
+    }
+}
