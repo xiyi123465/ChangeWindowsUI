@@ -2,6 +2,10 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development
 > (recommended) or superpowers:executing-plans. Use checkbox syntax to track work.
+>
+> **Implementation status:** Implemented on `feature/windowsui-replacement`.
+> DWM thumbnail hosts are created with deterministic metadata fallback cards when
+> the destination composition cannot display source content.
 
 **Goal:** Build a reversible, macOS-inspired Windows shell with a WinUI UI process and
 a per-user native broker process.

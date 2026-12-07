@@ -159,6 +159,15 @@ internal sealed class WindowsWindowService : IWindowService
         NativeMethods.ShowWindow(window.Handle, NativeMethods.SwMinimize);
     }
 
+    public void Close(WindowDescriptor window)
+    {
+        NativeMethods.PostMessage(
+            window.Handle,
+            NativeMethods.WmClose,
+            nint.Zero,
+            nint.Zero);
+    }
+
     public void Dispose()
     {
         if (_disposed)

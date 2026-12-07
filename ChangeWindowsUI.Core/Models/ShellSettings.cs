@@ -55,6 +55,9 @@ public sealed record ShellSettings
             TaskbarAutoHide = settings.TaskbarAutoHide,
             StartWithWindows = settings.StartWithWindows,
             ReduceMotion = settings.ReduceMotion,
+            SystemSurfacesEnabled = settings.SystemSurfacesEnabled,
+            HideDesktopIcons = settings.SystemSurfacesEnabled,
+            WorkspaceNames = settings.WorkspaceNames.ToArray(),
         };
     }
 

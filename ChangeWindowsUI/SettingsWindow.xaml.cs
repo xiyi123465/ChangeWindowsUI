@@ -1,4 +1,6 @@
+using System.Text.Json;
 using ChangeWindowsUI.Core.Models;
+using ChangeWindowsUI.Core.Shell;
 using ChangeWindowsUI.Services;
 using ChangeWindowsUI.ViewModels;
 using Microsoft.UI.Dispatching;
@@ -12,15 +14,18 @@ internal sealed partial class SettingsWindow : Window
 {
     private readonly DockViewModel _viewModel;
     private readonly StartupTaskService _startupTaskService;
+    private readonly IShellBrokerClient? _brokerClient;
     private DispatcherQueueTimer? _saveTimer;
     private bool _loading;
 
     internal SettingsWindow(
         DockViewModel viewModel,
-        StartupTaskService startupTaskService)
+        StartupTaskService startupTaskService,
+        IShellBrokerClient? brokerClient)
     {
         _viewModel = viewModel;
         _startupTaskService = startupTaskService;
+        _brokerClient = brokerClient;
         InitializeComponent();
 
         _saveTimer = DispatcherQueue.CreateTimer();
@@ -43,6 +48,7 @@ internal sealed partial class SettingsWindow : Window
         var settings = _viewModel.Settings;
         DockAutoHideToggle.IsOn = settings.DockAutoHide;
         TaskbarAutoHideToggle.IsOn = _viewModel.Settings.TaskbarAutoHide;
+        SystemSurfacesToggle.IsOn = settings.SystemSurfacesEnabled;
         ReduceMotionToggle.IsOn = settings.ReduceMotion;
         IconSizeSlider.Value = settings.IconSize;
         SpacingSlider.Value = settings.ItemSpacing;
@@ -130,6 +136,35 @@ internal sealed partial class SettingsWindow : Window
 
     private async Task SaveSettingsAsync()
     {
+        var systemSurfacesEnabled = SystemSurfacesToggle.IsOn;
+
+        if (systemSurfacesEnabled != _viewModel.Settings.SystemSurfacesEnabled)
+        {
+            if (_brokerClient is not { IsConnected: true })
+            {
+                _loading = true;
+                SystemSurfacesToggle.IsOn = _viewModel.Settings.SystemSurfacesEnabled;
+                _loading = false;
+                StatusText.Text = "Broker 未连接，无法安全切换 Windows 系统入口。";
+                return;
+            }
+
+            var response = await _brokerClient.SendAsync(
+                BrokerMessageType.SystemState,
+                new SystemSurfaceControlMessage(systemSurfacesEnabled));
+            var result = response.Payload.Deserialize<SystemSurfaceOperationResult>(
+                BrokerProtocol.SerializerOptions);
+
+            if (result?.Succeeded != true)
+            {
+                _loading = true;
+                SystemSurfacesToggle.IsOn = _viewModel.Settings.SystemSurfacesEnabled;
+                _loading = false;
+                StatusText.Text = result?.Error ?? "无法修改 Windows 系统入口。";
+                return;
+            }
+        }
+
         var intensity = (AnimationIntensityComboBox.SelectedItem as ComboBoxItem)?.Tag switch
         {
             "Subtle" => AnimationIntensity.Subtle,
@@ -144,6 +179,7 @@ internal sealed partial class SettingsWindow : Window
             IconSize = IconSizeSlider.Value,
             ItemSpacing = SpacingSlider.Value,
             AnimationIntensity = intensity,
+            SystemSurfacesEnabled = systemSurfacesEnabled,
         };
 
         await _viewModel.UpdateSettingsAsync(settings);

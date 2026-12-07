@@ -68,6 +68,15 @@ public sealed class WindowsWindowCatalog
         var executableName = string.IsNullOrWhiteSpace(processPath)
             ? $"process-{processId}"
             : Path.GetFileNameWithoutExtension(processPath);
+
+        if (string.Equals(
+            executableName,
+            "ChangeWindowsUI",
+            StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
         var monitor = BrokerNativeMethods.MonitorFromWindow(
             windowHandle,
             BrokerNativeMethods.MonitorDefaultToNearest);

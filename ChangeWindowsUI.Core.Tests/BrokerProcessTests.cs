@@ -163,18 +163,58 @@ public sealed class BrokerProcessTests
 
         public static Process Create(string pipeName)
         {
-            var assemblyPath = typeof(BrokerRuntime).Assembly.Location;
-            var startInfo = new ProcessStartInfo("dotnet")
+            var brokerExecutable = FindBrokerExecutable();
+            var startInfo = new ProcessStartInfo(brokerExecutable)
             {
                 UseShellExecute = false,
                 CreateNoWindow = true,
             };
-            startInfo.ArgumentList.Add(assemblyPath);
             startInfo.ArgumentList.Add("--pipe-name");
             startInfo.ArgumentList.Add(pipeName);
             startInfo.ArgumentList.Add("--parent-pid");
             startInfo.ArgumentList.Add(Environment.ProcessId.ToString());
             return new Process { StartInfo = startInfo };
+        }
+
+        private static string FindBrokerExecutable()
+        {
+            var directory = new DirectoryInfo(AppContext.BaseDirectory);
+
+            while (directory is not null
+                   && !File.Exists(Path.Combine(directory.FullName, "ChangeWindowsUI.slnx")))
+            {
+                directory = directory.Parent;
+            }
+
+            if (directory is null)
+            {
+                throw new FileNotFoundException("Could not locate the repository root.");
+            }
+
+            var candidates = new[]
+            {
+                Path.Combine(
+                    directory.FullName,
+                    "ChangeWindowsUI.Broker",
+                    "bin",
+                    "x64",
+                    "Debug",
+                    "net10.0-windows10.0.26100.0",
+                    "win-x64",
+                    "ChangeWindowsUI.Broker.exe"),
+                Path.Combine(
+                    directory.FullName,
+                    "ChangeWindowsUI.Broker",
+                    "bin",
+                    "Debug",
+                    "net10.0-windows10.0.26100.0",
+                    "win-x64",
+                    "ChangeWindowsUI.Broker.exe"),
+            };
+
+            return candidates.FirstOrDefault(File.Exists)
+                ?? throw new FileNotFoundException(
+                    "Could not locate the built broker executable.");
         }
 
         public static async Task<BrokerProcess> StartAsync(string pipeName)

@@ -17,4 +17,6 @@ public interface IWindowService : IDisposable
     void Restore(WindowDescriptor window);
 
     void Minimize(WindowDescriptor window);
+
+    void Close(WindowDescriptor window);
 }

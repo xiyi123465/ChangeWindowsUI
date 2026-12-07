@@ -23,4 +23,13 @@ public sealed class DockLayoutMetricsTests
         Assert.Equal(52, metrics.ItemHitSize);
         Assert.True(metrics.Height >= 72);
     }
+
+    [Fact]
+    public void Calculate_reserves_space_for_each_shell_utility_button()
+    {
+        var oneButton = DockLayoutMetrics.Calculate(5, 56, 8, utilityButtonCount: 1);
+        var threeButtons = DockLayoutMetrics.Calculate(5, 56, 8, utilityButtonCount: 3);
+
+        Assert.Equal(72, threeButtons.Width - oneButton.Width);
+    }
 }

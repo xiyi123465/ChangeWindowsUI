@@ -55,14 +55,26 @@ internal sealed partial class DockWindow : Window
 
     internal IWindowService WindowService { get; }
 
+    internal event EventHandler? MissionControlRequested;
+
+    internal event EventHandler? WorkspacesRequested;
+
     internal void ShowDock()
     {
         _forceVisibleUntil = DateTimeOffset.UtcNow.AddSeconds(5);
         _windowHidden = false;
+        _visibilityTimer.Start();
         AppWindow.Show(false);
         PositionDock();
         var windowHandle = WindowNative.GetWindowHandle(this);
         AppLog.Write("dock-visible", NativeMethods.IsWindowVisible(windowHandle).ToString());
+    }
+
+    internal void HideDock()
+    {
+        _visibilityTimer.Stop();
+        _windowHidden = true;
+        AppWindow.Hide();
     }
 
     internal void ShowAppPicker()
@@ -153,7 +165,8 @@ internal sealed partial class DockWindow : Window
         var metrics = DockLayoutMetrics.Calculate(
             ViewModel.Items.Count,
             ViewModel.Settings.IconSize,
-            ViewModel.Settings.ItemSpacing);
+            ViewModel.Settings.ItemSpacing,
+            utilityButtonCount: 3);
         var width = Math.Min(
             Math.Max((int)(220 * scale), (int)(metrics.Width * scale)),
             displayArea.WorkArea.Width - (int)(24 * scale));
@@ -266,6 +279,16 @@ internal sealed partial class DockWindow : Window
     private void OnAddAppClick(object sender, RoutedEventArgs eventArgs)
     {
         ShowAppPicker();
+    }
+
+    private void OnMissionControlClick(object sender, RoutedEventArgs eventArgs)
+    {
+        MissionControlRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnWorkspacesClick(object sender, RoutedEventArgs eventArgs)
+    {
+        WorkspacesRequested?.Invoke(this, EventArgs.Empty);
     }
 
     private void UpdateDockPanelSpacing()

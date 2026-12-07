@@ -129,6 +129,36 @@
                     VerticalAlignment="Center"
                     Background="Transparent"
                     BorderThickness="0"
+                    Click="OnMissionControlClick"
+                    CornerRadius="12"
+                    ToolTipService.ToolTip="窗口概览">
+                    <FontIcon
+                        FontSize="16"
+                        Foreground="{ThemeResource DockUtilityForegroundBrush}"
+                        Glyph="&#xE8A9;" />
+                </Button>
+
+                <Button
+                    Width="36"
+                    Height="36"
+                    VerticalAlignment="Center"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Click="OnWorkspacesClick"
+                    CornerRadius="12"
+                    ToolTipService.ToolTip="工作区">
+                    <FontIcon
+                        FontSize="16"
+                        Foreground="{ThemeResource DockUtilityForegroundBrush}"
+                        Glyph="&#xE7C4;" />
+                </Button>
+
+                <Button
+                    Width="36"
+                    Height="36"
+                    VerticalAlignment="Center"
+                    Background="Transparent"
+                    BorderThickness="0"
                     Click="OnAddAppClick"
                     CornerRadius="12"
                     ToolTipService.ToolTip="添加应用">

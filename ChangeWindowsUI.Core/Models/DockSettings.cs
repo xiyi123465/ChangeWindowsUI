@@ -30,6 +30,10 @@ public sealed record DockSettings
 
     public bool ReduceMotion { get; init; }
 
+    public bool SystemSurfacesEnabled { get; init; }
+
+    public IReadOnlyList<string> WorkspaceNames { get; init; } = ["工作区 1"];
+
     public static DockSettings CreateDefault() => new();
 
     public bool Equals(DockSettings? other)
@@ -43,7 +47,9 @@ public sealed record DockSettings
             && DockAutoHide == other.DockAutoHide
             && TaskbarAutoHide == other.TaskbarAutoHide
             && StartWithWindows == other.StartWithWindows
-            && ReduceMotion == other.ReduceMotion;
+            && ReduceMotion == other.ReduceMotion
+            && SystemSurfacesEnabled == other.SystemSurfacesEnabled
+            && WorkspaceNames.SequenceEqual(other.WorkspaceNames, StringComparer.Ordinal);
     }
 
     public override int GetHashCode()
@@ -63,6 +69,13 @@ public sealed record DockSettings
         hash.Add(TaskbarAutoHide);
         hash.Add(StartWithWindows);
         hash.Add(ReduceMotion);
+        hash.Add(SystemSurfacesEnabled);
+
+        foreach (var workspaceName in WorkspaceNames)
+        {
+            hash.Add(workspaceName, StringComparer.Ordinal);
+        }
+
         return hash.ToHashCode();
     }
 }

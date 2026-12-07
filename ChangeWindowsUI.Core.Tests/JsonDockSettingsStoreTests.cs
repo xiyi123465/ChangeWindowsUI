@@ -29,6 +29,8 @@ public sealed class JsonDockSettingsStoreTests
             IconSize = 64,
             DockAutoHide = true,
             AnimationIntensity = AnimationIntensity.Dramatic,
+            SystemSurfacesEnabled = true,
+            WorkspaceNames = ["工作区 1", "开发"],
         };
 
         try

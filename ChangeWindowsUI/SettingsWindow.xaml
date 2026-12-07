@@ -50,6 +50,20 @@
                             OnContent="开启"
                             Toggled="OnSettingToggled" />
 
+                        <StackPanel Spacing="4">
+                            <ToggleSwitch
+                                x:Name="SystemSurfacesToggle"
+                                Header="使用外壳替换 Windows 系统入口"
+                                OffContent="关闭"
+                                OnContent="开启"
+                                Toggled="OnSettingToggled" />
+                            <TextBlock
+                                FontSize="12"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                Text="开启后自动隐藏原生任务栏和桌面图标；退出、暂停或异常断连时恢复。"
+                                TextWrapping="Wrap" />
+                        </StackPanel>
+
                         <ToggleSwitch
                             x:Name="StartupToggle"
                             Header="登录 Windows 后启动"

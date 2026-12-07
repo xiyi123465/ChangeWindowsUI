@@ -25,6 +25,7 @@ internal sealed class TrayIconService : IDisposable
     private const int IdSettings = 1002;
     private const int IdToggleAnimations = 1003;
     private const int IdExit = 1004;
+    private const int IdRestoreWindows = 1005;
     private static readonly nint HwndMessage = new(-3);
 
     private readonly WndProcDelegate _windowProcedure;
@@ -52,6 +53,8 @@ internal sealed class TrayIconService : IDisposable
     internal event EventHandler<bool>? AnimationsToggled;
 
     internal event EventHandler? ExitRequested;
+
+    internal event EventHandler? RestoreWindowsRequested;
 
     public void Dispose()
     {
@@ -177,6 +180,7 @@ internal sealed class TrayIconService : IDisposable
         {
             AppendMenu(menu, MfString, IdShowDock, "显示 Dock");
             AppendMenu(menu, MfString, IdSettings, "设置");
+            AppendMenu(menu, MfString, IdRestoreWindows, "暂停外壳并恢复 Windows");
             AppendMenu(
                 menu,
                 MfString,
@@ -203,6 +207,9 @@ internal sealed class TrayIconService : IDisposable
                     break;
                 case IdSettings:
                     SettingsRequested?.Invoke(this, EventArgs.Empty);
+                    break;
+                case IdRestoreWindows:
+                    RestoreWindowsRequested?.Invoke(this, EventArgs.Empty);
                     break;
                 case IdToggleAnimations:
                     _animationsPaused = !_animationsPaused;

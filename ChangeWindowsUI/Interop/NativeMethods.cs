@@ -9,12 +9,15 @@ internal static class NativeMethods
     internal const int GwlStyle = -16;
     internal const long WsCaption = 0x00C00000;
     internal const long WsExToolWindow = 0x00000080;
+    internal const long WsExNoActivate = 0x08000000;
+    internal const long WsExTransparent = 0x00000020;
     internal const int DwmwaCloaked = 14;
     internal const int SwHide = 0;
     internal const int SwShow = 5;
     internal const int SwMinimize = 6;
     internal const int SwRestore = 9;
     internal const int SwShowMaximized = 3;
+    internal const uint WmClose = 0x0010;
     internal const uint ProcessQueryLimitedInformation = 0x1000;
     internal const uint EventSystemForeground = 0x0003;
     internal const uint EventObjectCreate = 0x8000;
@@ -27,6 +30,13 @@ internal static class NativeMethods
     internal const uint AbsAutoHide = 0x00000001;
     internal const uint AbmGetState = 0x00000004;
     internal const uint AbmSetState = 0x0000000A;
+    internal const uint DwmTnpRectDestination = 0x00000001;
+    internal const uint DwmTnpVisible = 0x00000008;
+    internal const uint DwmTnpSourceClientAreaOnly = 0x00000010;
+    internal static readonly nint HwndTopmost = new(-1);
+    internal const uint SwpNoActivate = 0x0010;
+    internal const uint SwpShowWindow = 0x0040;
+    internal const uint SwpNoZOrder = 0x0004;
 
     internal delegate bool EnumWindowsProc(nint windowHandle, nint parameter);
 
@@ -72,6 +82,25 @@ internal static class NativeMethods
 
     [DllImport("user32.dll")]
     internal static extern nint GetForegroundWindow();
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool PostMessage(
+        nint windowHandle,
+        uint message,
+        nint wordParameter,
+        nint longParameter);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool SetWindowPos(
+        nint windowHandle,
+        nint insertAfter,
+        int x,
+        int y,
+        int width,
+        int height,
+        uint flags);
 
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -140,6 +169,20 @@ internal static class NativeMethods
         int attribute,
         out int value,
         int valueSize);
+
+    [DllImport("dwmapi.dll")]
+    internal static extern int DwmRegisterThumbnail(
+        nint destinationWindow,
+        nint sourceWindow,
+        out nint thumbnail);
+
+    [DllImport("dwmapi.dll")]
+    internal static extern int DwmUpdateThumbnailProperties(
+        nint thumbnail,
+        ref DwmThumbnailProperties properties);
+
+    [DllImport("dwmapi.dll")]
+    internal static extern int DwmUnregisterThumbnail(nint thumbnail);
 
     [DllImport("user32.dll")]
     internal static extern nint SetWinEventHook(
@@ -227,5 +270,16 @@ internal static class NativeMethods
         internal Point MinimumPosition;
         internal Point MaximumPosition;
         internal Rect NormalPosition;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct DwmThumbnailProperties
+    {
+        internal uint Flags;
+        internal Rect Destination;
+        internal Rect Source;
+        internal byte Opacity;
+        internal bool Visible;
+        internal bool SourceClientAreaOnly;
     }
 }

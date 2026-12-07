@@ -97,6 +97,11 @@ public sealed class JsonDockSettingsStore : ISettingsStore
                 .ToArray(),
             IconSize = Math.Clamp(settings.IconSize, 40, 96),
             ItemSpacing = Math.Clamp(settings.ItemSpacing, 0, 24),
+            WorkspaceNames = (settings.WorkspaceNames ?? [])
+                .Where(name => !string.IsNullOrWhiteSpace(name))
+                .Distinct(StringComparer.CurrentCultureIgnoreCase)
+                .DefaultIfEmpty("工作区 1")
+                .ToArray(),
         };
     }
 }
