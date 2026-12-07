@@ -7,6 +7,7 @@ public enum BrokerMessageType
     Heartbeat,
     WindowSnapshot,
     MenuSnapshot,
+    MenuInvoke,
     WorkspaceSwitch,
     SystemState,
     Error,

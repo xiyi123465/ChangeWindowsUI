@@ -34,6 +34,34 @@ internal static class BrokerNativeMethods
     [DllImport("user32.dll")]
     internal static extern nint GetForegroundWindow();
 
+    [DllImport("user32.dll")]
+    internal static extern nint GetMenu(nint windowHandle);
+
+    [DllImport("user32.dll")]
+    internal static extern nint GetSubMenu(nint menu, uint position);
+
+    [DllImport("user32.dll")]
+    internal static extern int GetMenuItemCount(nint menu);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    internal static extern int GetMenuString(
+        nint menu,
+        uint item,
+        StringBuilder? text,
+        int maximumCount,
+        uint flags);
+
+    [DllImport("user32.dll")]
+    internal static extern uint GetMenuState(nint menu, uint item, uint flags);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static extern bool PostMessage(
+        nint windowHandle,
+        uint message,
+        nint wParam,
+        nint lParam);
+
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     internal static extern int GetWindowTextLength(nint windowHandle);
 

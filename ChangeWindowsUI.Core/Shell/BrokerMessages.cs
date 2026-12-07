@@ -25,7 +25,8 @@ public sealed record MenuItemSnapshot(
     string Id,
     string Label,
     bool IsEnabled,
-    IReadOnlyList<MenuItemSnapshot> Children);
+    IReadOnlyList<MenuItemSnapshot> Children,
+    uint CommandId = 0);
 
 public sealed record MenuSnapshotMessage(
     string ApplicationName,
@@ -33,6 +34,12 @@ public sealed record MenuSnapshotMessage(
     IReadOnlyList<MenuItemSnapshot> Items,
     bool IsFallback,
     string? Reason);
+
+public sealed record MenuSnapshotRequest(long WindowHandle);
+
+public sealed record MenuInvokeMessage(long WindowHandle, uint CommandId);
+
+public sealed record MenuInvokeResult(bool Success, string? Error);
 
 public sealed record WorkspaceSwitchMessage(
     long Epoch,
@@ -50,3 +57,10 @@ public sealed record SystemStateMessage(
     bool TaskbarAutoHideApplied,
     bool DesktopIconsHidden,
     string RecoveryJournalPath);
+
+public sealed record SystemSurfaceControlMessage(bool Enabled);
+
+public sealed record SystemSurfaceOperationResult(
+    bool Succeeded,
+    SystemStateMessage? State,
+    string? Error);

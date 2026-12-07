@@ -6,6 +6,7 @@ using ChangeWindowsUI.Core.Shell;
 
 namespace ChangeWindowsUI.Core.Tests;
 
+[Collection("Broker process integration")]
 public sealed class BrokerProcessTests
 {
     [Fact]
@@ -148,12 +149,15 @@ public sealed class BrokerProcessTests
 
     private sealed class BrokerProcess : IAsyncDisposable
     {
-        private BrokerProcess(Process process)
+        private BrokerProcess(Process process, string? readyPath)
         {
             Process = process;
+            ReadyPath = readyPath;
         }
 
         private Process Process { get; }
+
+        private string? ReadyPath { get; }
 
         public int ProcessId => Process.Id;
 
@@ -175,13 +179,18 @@ public sealed class BrokerProcessTests
 
         public static async Task<BrokerProcess> StartAsync(string pipeName)
         {
+            var readyPath = Path.Combine(
+                Path.GetTempPath(),
+                $"ChangeWindowsUI.Broker.{Guid.NewGuid():N}.ready");
             var process = Create(pipeName);
+            process.StartInfo.ArgumentList.Add("--ready-path");
+            process.StartInfo.ArgumentList.Add(readyPath);
             process.Start();
-            var wrapper = new BrokerProcess(process);
+            var wrapper = new BrokerProcess(process, readyPath);
 
             try
             {
-                await WaitForPipeAsync(pipeName);
+                await WaitForReadyMarkerAsync(process, readyPath);
                 return wrapper;
             }
             catch
@@ -218,28 +227,31 @@ public sealed class BrokerProcessTests
             }
 
             Process.Dispose();
+
+            if (!string.IsNullOrWhiteSpace(ReadyPath) && File.Exists(ReadyPath))
+            {
+                File.Delete(ReadyPath);
+            }
         }
 
-        private static async Task WaitForPipeAsync(string pipeName)
+        private static async Task WaitForReadyMarkerAsync(Process process, string readyPath)
         {
             using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
 
             while (!timeout.IsCancellationRequested)
             {
-                try
+                if (File.Exists(readyPath))
                 {
-                    await using var probe = new NamedPipeClientStream(
-                        ".",
-                        pipeName,
-                        PipeDirection.InOut,
-                        PipeOptions.Asynchronous);
-                    await probe.ConnectAsync(100, timeout.Token);
                     return;
                 }
-                catch (TimeoutException)
+
+                if (process.HasExited)
                 {
-                    await Task.Delay(50, timeout.Token);
+                    throw new InvalidOperationException(
+                        $"Broker exited before becoming ready with code {process.ExitCode}.");
                 }
+
+                await Task.Delay(50, timeout.Token);
             }
         }
     }

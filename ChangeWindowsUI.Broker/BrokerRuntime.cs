@@ -1,6 +1,8 @@
 using System.Diagnostics;
 using System.IO.Pipes;
 using System.Text.Json;
+using ChangeWindowsUI.Broker.Automation;
+using ChangeWindowsUI.Broker.System;
 using ChangeWindowsUI.Broker.Windows;
 using ChangeWindowsUI.Core.Shell;
 using ChangeWindowsUI.Core.Workspaces;
@@ -13,6 +15,13 @@ public static class BrokerRuntime
     private static readonly WindowsWindowCatalog WindowCatalog = new();
     private static readonly WorkspaceTransactionExecutor WorkspaceExecutor = new();
     private static readonly NativeWorkspaceWindowController WindowController = new();
+    private static readonly MenuMirrorService MenuMirror = new();
+    private static readonly SystemSurfaceController SystemSurfaces = new(
+        new NativeSystemSurfaceAdapter(),
+        Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "ChangeWindowsUI",
+            "broker-recovery.json"));
 
     public static async Task<int> RunAsync(string[] args)
     {
@@ -32,6 +41,8 @@ public static class BrokerRuntime
 
         try
         {
+            await SystemSurfaces.RecoverInterruptedStateAsync(cancellation.Token);
+
             while (!cancellation.IsCancellationRequested)
             {
                 await using var pipe = new NamedPipeServerStream(
@@ -41,6 +52,7 @@ public static class BrokerRuntime
                     PipeTransmissionMode.Byte,
                     PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
 
+                WriteReadyMarker(options.ReadyPath);
                 await pipe.WaitForConnectionAsync(cancellation.Token);
                 var shutdown = await HandleConnectionAsync(pipe, cancellation.Token);
 
@@ -48,10 +60,18 @@ public static class BrokerRuntime
                 {
                     break;
                 }
+
+                await SystemSurfaces.RestoreAsync(cancellation.Token);
             }
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
+        }
+        finally
+        {
+            using var restoreTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+            await SystemSurfaces.RestoreAsync(restoreTimeout.Token);
+            TryDeleteReadyMarker(options.ReadyPath);
         }
 
         return 0;
@@ -122,7 +142,12 @@ public static class BrokerRuntime
                     BrokerMessageType.WindowSnapshot,
                     WindowCatalog.GetSnapshot(),
                     request.RequestId),
+                BrokerMessageType.MenuSnapshot => CaptureMenu(request),
+                BrokerMessageType.MenuInvoke => InvokeMenu(request),
                 BrokerMessageType.WorkspaceSwitch => await SwitchWorkspaceAsync(
+                    request,
+                    cancellationToken),
+                BrokerMessageType.SystemState => await SetSystemStateAsync(
                     request,
                     cancellationToken),
                 BrokerMessageType.Shutdown => BrokerEnvelope.Create(
@@ -187,6 +212,59 @@ public static class BrokerRuntime
             request.RequestId);
     }
 
+    private static BrokerEnvelope CaptureMenu(BrokerEnvelope request)
+    {
+        var message = request.Payload.Deserialize<MenuSnapshotRequest>(
+            BrokerProtocol.SerializerOptions) ?? new MenuSnapshotRequest(0);
+        return BrokerEnvelope.Create(
+            BrokerMessageType.MenuSnapshot,
+            MenuMirror.Capture(message.WindowHandle),
+            request.RequestId);
+    }
+
+    private static BrokerEnvelope InvokeMenu(BrokerEnvelope request)
+    {
+        var message = request.Payload.Deserialize<MenuInvokeMessage>(
+            BrokerProtocol.SerializerOptions);
+
+        if (message is null)
+        {
+            return BrokerEnvelope.Create(
+                BrokerMessageType.Error,
+                new BrokerErrorMessage("invalid-menu-command", "The menu command is empty."),
+                request.RequestId);
+        }
+
+        return BrokerEnvelope.Create(
+            BrokerMessageType.MenuInvoke,
+            MenuMirror.Invoke(message.WindowHandle, message.CommandId),
+            request.RequestId);
+    }
+
+    private static async Task<BrokerEnvelope> SetSystemStateAsync(
+        BrokerEnvelope request,
+        CancellationToken cancellationToken)
+    {
+        var message = request.Payload.Deserialize<SystemSurfaceControlMessage>(
+            BrokerProtocol.SerializerOptions);
+
+        if (message is null)
+        {
+            return BrokerEnvelope.Create(
+                BrokerMessageType.Error,
+                new BrokerErrorMessage("invalid-system-state", "The system state is empty."),
+                request.RequestId);
+        }
+
+        var result = await SystemSurfaces.SetEnabledAsync(
+            message.Enabled,
+            cancellationToken);
+        return BrokerEnvelope.Create(
+            result.Succeeded ? BrokerMessageType.SystemState : BrokerMessageType.Error,
+            result,
+            request.RequestId);
+    }
+
     private static IDisposable? StartParentMonitor(
         int? parentProcessId,
         CancellationTokenSource cancellation)
@@ -210,12 +288,35 @@ public static class BrokerRuntime
         }
     }
 
-    private sealed record BrokerOptions(string PipeName, int? ParentProcessId)
+    private static void WriteReadyMarker(string? readyPath)
+    {
+        if (string.IsNullOrWhiteSpace(readyPath))
+        {
+            return;
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(readyPath)!);
+        File.WriteAllText(readyPath, Environment.ProcessId.ToString());
+    }
+
+    private static void TryDeleteReadyMarker(string? readyPath)
+    {
+        if (!string.IsNullOrWhiteSpace(readyPath) && File.Exists(readyPath))
+        {
+            File.Delete(readyPath);
+        }
+    }
+
+    private sealed record BrokerOptions(
+        string PipeName,
+        int? ParentProcessId,
+        string? ReadyPath)
     {
         public static BrokerOptions Parse(string[] args)
         {
             string? pipeName = null;
             int? parentProcessId = null;
+            string? readyPath = null;
 
             for (var index = 0; index < args.Length; index++)
             {
@@ -227,6 +328,9 @@ public static class BrokerRuntime
                     case "--parent-pid" when index + 1 < args.Length:
                         parentProcessId = int.Parse(args[++index]);
                         break;
+                    case "--ready-path" when index + 1 < args.Length:
+                        readyPath = args[++index];
+                        break;
                 }
             }
 
@@ -234,7 +338,8 @@ public static class BrokerRuntime
                 string.IsNullOrWhiteSpace(pipeName)
                     ? BrokerPipeNames.GetForCurrentUser()
                     : pipeName,
-                parentProcessId);
+                parentProcessId,
+                readyPath);
         }
     }
 }
