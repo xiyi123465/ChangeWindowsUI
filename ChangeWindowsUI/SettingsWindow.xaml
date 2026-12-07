@@ -36,12 +36,15 @@
                     <StackPanel Spacing="16">
                         <TextBlock FontSize="18" FontWeight="SemiBold" Text="行为" />
 
-                        <ToggleSwitch
-                            x:Name="DockAutoHideToggle"
-                            Header="自动隐藏 Dock"
-                            OffContent="关闭"
-                            OnContent="开启"
-                            Toggled="OnSettingToggled" />
+                        <ComboBox
+                            x:Name="DockDisplayModeComboBox"
+                            Header="Dock 显示模式"
+                            SelectionChanged="OnDockDisplayModeChanged">
+                            <ComboBoxItem Content="默认显示" Tag="Normal" />
+                            <ComboBoxItem Content="叠层显示" Tag="BottomLayer" />
+                            <ComboBoxItem Content="热键/边缘显示" Tag="Hotkey" />
+                            <ComboBoxItem Content="始终显示" Tag="AlwaysVisible" />
+                        </ComboBox>
 
                         <ToggleSwitch
                             x:Name="TaskbarAutoHideToggle"
@@ -77,6 +80,34 @@
                             OffContent="关闭"
                             OnContent="开启"
                             Toggled="OnSettingToggled" />
+
+                        <ToggleSwitch
+                            x:Name="RunningIndicatorsToggle"
+                            Header="显示运行指示点"
+                            OffContent="关闭"
+                            OnContent="开启"
+                            Toggled="OnSettingToggled" />
+
+                        <ToggleSwitch
+                            x:Name="RunAppSeparatorToggle"
+                            Header="为新运行应用显示分隔线"
+                            OffContent="关闭"
+                            OnContent="开启"
+                            Toggled="OnSettingToggled" />
+
+                        <ToggleSwitch
+                            x:Name="WindowPreviewsToggle"
+                            Header="悬停显示窗口预览"
+                            OffContent="关闭"
+                            OnContent="开启"
+                            Toggled="OnSettingToggled" />
+
+                        <ToggleSwitch
+                            x:Name="GenieMinimizeToggle"
+                            Header="开启 Genie 最小化"
+                            OffContent="关闭"
+                            OnContent="开启"
+                            Toggled="OnSettingToggled" />
                     </StackPanel>
                 </Border>
 
@@ -96,6 +127,16 @@
                                 Maximum="96"
                                 Minimum="48"
                                 StepFrequency="2"
+                                ValueChanged="OnSettingValueChanged" />
+                        </StackPanel>
+
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="悬停最大图标尺寸" />
+                            <Slider
+                                x:Name="MaxIconSizeSlider"
+                                Maximum="160"
+                                Minimum="64"
+                                StepFrequency="4"
                                 ValueChanged="OnSettingValueChanged" />
                         </StackPanel>
 

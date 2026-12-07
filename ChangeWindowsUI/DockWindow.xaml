@@ -58,6 +58,8 @@
                         <DataTemplate x:DataType="vm:DockItemViewModel">
                             <Button
                                 Click="OnAppClick"
+                                PointerEntered="OnDockItemPointerEntered"
+                                PointerExited="OnDockItemPointerExited"
                                 PointerCaptureLost="OnDockItemPointerReleased"
                                 PointerMoved="OnDockItemPointerMoved"
                                 PointerPressed="OnDockItemPointerPressed"
@@ -117,11 +119,28 @@
                 </ItemsControl>
 
                 <Rectangle
+                    x:Name="RunAppSeparator"
                     Width="1"
                     Height="24"
                     Margin="10,0"
                     VerticalAlignment="Center"
                     Fill="{ThemeResource DockBorderBrush}" />
+
+                <Button
+                    Width="36"
+                    Height="36"
+                    VerticalAlignment="Center"
+                    AutomationProperties.Name="启动台"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Click="OnLaunchpadClick"
+                    CornerRadius="12"
+                    ToolTipService.ToolTip="启动台">
+                    <FontIcon
+                        FontSize="16"
+                        Foreground="{ThemeResource DockUtilityForegroundBrush}"
+                        Glyph="&#xE71D;" />
+                </Button>
 
                 <Button
                     Width="36"

@@ -9,20 +9,32 @@ public enum AnimationIntensity
 
 public sealed record DockSettings
 {
-    public const int CurrentSchemaVersion = 1;
+    public const int CurrentSchemaVersion = 2;
 
     public int SchemaVersion { get; init; } = CurrentSchemaVersion;
 
     public IReadOnlyList<string> PinnedAppIds { get; init; } =
         ["files", "settings", "notepad", "terminal", "browser"];
 
-    public double IconSize { get; init; } = 52;
+    public double IconSize { get; init; } = 64;
+
+    public double MaxIconSize { get; init; } = 128;
 
     public double ItemSpacing { get; init; } = 6;
 
     public AnimationIntensity AnimationIntensity { get; init; } = AnimationIntensity.Balanced;
 
     public bool DockAutoHide { get; init; }
+
+    public DockDisplayMode DockDisplayMode { get; init; } = DockDisplayMode.Normal;
+
+    public bool ShowRunningIndicators { get; init; } = true;
+
+    public bool ShowRunAppSeparator { get; init; } = true;
+
+    public bool EnableWindowPreviews { get; init; } = true;
+
+    public bool EnableGenieMinimize { get; init; } = true;
 
     public bool TaskbarAutoHide { get; init; }
 
@@ -34,6 +46,8 @@ public sealed record DockSettings
 
     public IReadOnlyList<string> WorkspaceNames { get; init; } = ["工作区 1"];
 
+    public IReadOnlyList<string> LaunchpadAppIds { get; init; } = [];
+
     public static DockSettings CreateDefault() => new();
 
     public bool Equals(DockSettings? other)
@@ -42,14 +56,21 @@ public sealed record DockSettings
             && SchemaVersion == other.SchemaVersion
             && PinnedAppIds.SequenceEqual(other.PinnedAppIds, StringComparer.Ordinal)
             && IconSize.Equals(other.IconSize)
+            && MaxIconSize.Equals(other.MaxIconSize)
             && ItemSpacing.Equals(other.ItemSpacing)
             && AnimationIntensity == other.AnimationIntensity
             && DockAutoHide == other.DockAutoHide
+            && DockDisplayMode == other.DockDisplayMode
+            && ShowRunningIndicators == other.ShowRunningIndicators
+            && ShowRunAppSeparator == other.ShowRunAppSeparator
+            && EnableWindowPreviews == other.EnableWindowPreviews
+            && EnableGenieMinimize == other.EnableGenieMinimize
             && TaskbarAutoHide == other.TaskbarAutoHide
             && StartWithWindows == other.StartWithWindows
             && ReduceMotion == other.ReduceMotion
             && SystemSurfacesEnabled == other.SystemSurfacesEnabled
-            && WorkspaceNames.SequenceEqual(other.WorkspaceNames, StringComparer.Ordinal);
+            && WorkspaceNames.SequenceEqual(other.WorkspaceNames, StringComparer.Ordinal)
+            && LaunchpadAppIds.SequenceEqual(other.LaunchpadAppIds, StringComparer.Ordinal);
     }
 
     public override int GetHashCode()
@@ -63,9 +84,15 @@ public sealed record DockSettings
         }
 
         hash.Add(IconSize);
+        hash.Add(MaxIconSize);
         hash.Add(ItemSpacing);
         hash.Add(AnimationIntensity);
         hash.Add(DockAutoHide);
+        hash.Add(DockDisplayMode);
+        hash.Add(ShowRunningIndicators);
+        hash.Add(ShowRunAppSeparator);
+        hash.Add(EnableWindowPreviews);
+        hash.Add(EnableGenieMinimize);
         hash.Add(TaskbarAutoHide);
         hash.Add(StartWithWindows);
         hash.Add(ReduceMotion);
@@ -74,6 +101,11 @@ public sealed record DockSettings
         foreach (var workspaceName in WorkspaceNames)
         {
             hash.Add(workspaceName, StringComparer.Ordinal);
+        }
+
+        foreach (var launchpadAppId in LaunchpadAppIds)
+        {
+            hash.Add(launchpadAppId, StringComparer.Ordinal);
         }
 
         return hash.ToHashCode();

@@ -52,6 +52,7 @@ internal sealed partial class MissionControlWindow : Window
         {
             _visible = true;
             AppWindow.Show(false);
+            WindowChrome.RemoveSystemBorder(WindowNative.GetWindowHandle(this));
             PositionWindow();
             WorkspaceComboBox.ItemsSource = ViewModel.Workspaces;
             SelectCurrentWorkspace();

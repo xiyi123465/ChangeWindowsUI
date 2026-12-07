@@ -1,6 +1,6 @@
 # ChangeWindowsUI
 
-Windows 11 x64 的 macOS 风格桌面外壳，使用 WinUI 3、Windows App SDK、
+Windows 11 22H2 及以上 x64 的 macOS 风格桌面外壳，使用 WinUI 3、Windows App SDK、
 逐用户 Broker 进程和 Win32/DWM 构建。
 
 ## 当前功能
@@ -8,6 +8,9 @@ Windows 11 x64 的 macOS 风格桌面外壳，使用 WinUI 3、Windows App SDK�
 - 主屏底部透明 Dock、系统主题背景和悬停放大波浪。
 - 归一化方形图标画布、单一 DWM 圆角表面和更接近 macOS 的尺寸/间距。
 - 主屏顶部应用菜单栏、时钟和系统状态区，菜单不可镜像时自动显示应用身份。
+- MyDock 风格设置：64/128 图标缩放、显示模式、运行指示点、窗口预览和 Genie 开关。
+- 完整 Launchpad：182+ 应用的搜索、分页、拖拽排序和添加回 Dock。
+- MyFinder 状态栏：输入法、蓝牙、Wi-Fi、音量、电池百分比和控制中心入口。
 - 固定应用、运行状态点、搜索添加、右键窗口列表和拖拽排序。
 - 按应用聚合窗口，支持启动、激活、恢复、循环切换和最小化。
 - 应用自有工作区、跨显示器窗口概览、窗口移动和关闭。

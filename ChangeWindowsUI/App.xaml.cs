@@ -101,6 +101,7 @@ public partial class App : Application
                 _dockWindow,
                 _menuBarWindow,
                 new WorkspaceShellViewModel(_brokerClient, _windowService, _viewModel),
+                _viewModel,
                 _windowService,
                 _brokerClient);
 
@@ -137,6 +138,11 @@ public partial class App : Application
             {
                 _shellCoordinator.ShowMissionControl();
             }
+
+            if (Environment.GetEnvironmentVariable("CHANGEWINDOWS_OPEN_LAUNCHPAD") == "1")
+            {
+                _shellCoordinator.ShowLaunchpad();
+            }
 #endif
         }
         catch (Exception exception)
@@ -154,6 +160,7 @@ public partial class App : Application
             _trayIcon = new TrayIconService(
                 Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
             _trayIcon.ShowDockRequested += (_, _) => ShowDock();
+            _trayIcon.LaunchpadRequested += (_, _) => _shellCoordinator?.ShowLaunchpad();
             _trayIcon.SettingsRequested += (_, _) => ShowSettings();
             _trayIcon.RestoreWindowsRequested += async (_, _) =>
                 await RestoreNativeShellAsync();

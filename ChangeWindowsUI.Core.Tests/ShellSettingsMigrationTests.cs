@@ -43,6 +43,11 @@ public sealed class ShellSettingsMigrationTests
             Assert.True(settings.ReduceMotion);
             Assert.False(settings.SystemSurfacesEnabled);
             Assert.True(settings.MenuBarEnabled);
+            Assert.Equal(62, settings.IconSize);
+            Assert.Equal(128, settings.MaxIconSize);
+            Assert.Equal(DockDisplayMode.Normal, settings.DockDisplayMode);
+            Assert.True(settings.EnableWindowPreviews);
+            Assert.True(settings.EnableGenieMinimize);
         }
         finally
         {
@@ -63,6 +68,13 @@ public sealed class ShellSettingsMigrationTests
             HideDesktopIcons = true,
             MenuBarEnabled = true,
             WorkspaceNames = ["工作区 1", "开发"],
+            MaxIconSize = 140,
+            DockDisplayMode = DockDisplayMode.AlwaysVisible,
+            ShowRunningIndicators = false,
+            ShowRunAppSeparator = false,
+            EnableWindowPreviews = false,
+            EnableGenieMinimize = false,
+            LaunchpadAppIds = ["files", "notepad"],
         };
 
         try

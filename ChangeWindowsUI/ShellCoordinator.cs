@@ -8,12 +8,14 @@ internal sealed class ShellCoordinator : IDisposable
     private readonly DockWindow _dockWindow;
     private readonly MenuBarWindow _menuBarWindow;
     private readonly MissionControlWindow _missionControlWindow;
+    private readonly LaunchpadWindow _launchpadWindow;
     private bool _disposed;
 
     internal ShellCoordinator(
         DockWindow dockWindow,
         MenuBarWindow menuBarWindow,
         WorkspaceShellViewModel workspaceViewModel,
+        DockViewModel dockViewModel,
         IWindowService windowService,
         ChangeWindowsUI.Core.Shell.IShellBrokerClient? brokerClient)
     {
@@ -23,10 +25,13 @@ internal sealed class ShellCoordinator : IDisposable
             workspaceViewModel,
             windowService,
             brokerClient);
+        _launchpadWindow = new LaunchpadWindow(dockViewModel, windowService);
         _dockWindow.MissionControlRequested += (_, _) => ShowMissionControl();
         _dockWindow.WorkspacesRequested += (_, _) => ShowMissionControl();
+        _dockWindow.LaunchpadRequested += (_, _) => ShowLaunchpad();
         _menuBarWindow.MissionControlRequested += (_, _) => ShowMissionControl();
         _menuBarWindow.WorkspacesRequested += (_, _) => ShowMissionControl();
+        _menuBarWindow.LaunchpadRequested += (_, _) => ShowLaunchpad();
     }
 
     internal void Show()
@@ -39,6 +44,7 @@ internal sealed class ShellCoordinator : IDisposable
     {
         _menuBarWindow.AppWindow.Hide();
         _missionControlWindow.HideMissionControl();
+        _launchpadWindow.HideLaunchpad();
         _dockWindow.HideDock();
     }
 
@@ -46,6 +52,13 @@ internal sealed class ShellCoordinator : IDisposable
     {
         _menuBarWindow.HideApplicationMenu();
         await _missionControlWindow.ShowMissionControlAsync();
+    }
+
+    internal async void ShowLaunchpad()
+    {
+        _menuBarWindow.HideApplicationMenu();
+        _missionControlWindow.HideMissionControl();
+        await _launchpadWindow.ShowLaunchpadAsync();
     }
 
     public void Dispose()
@@ -57,6 +70,7 @@ internal sealed class ShellCoordinator : IDisposable
 
         _menuBarWindow.AppWindow.Hide();
         _missionControlWindow.HideMissionControl();
+        _launchpadWindow.HideLaunchpad();
         _disposed = true;
     }
 }

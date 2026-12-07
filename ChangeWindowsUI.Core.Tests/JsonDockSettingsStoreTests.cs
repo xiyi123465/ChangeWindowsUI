@@ -27,10 +27,17 @@ public sealed class JsonDockSettingsStoreTests
         {
             PinnedAppIds = ["files", "edge"],
             IconSize = 64,
+            MaxIconSize = 144,
             DockAutoHide = true,
+            DockDisplayMode = DockDisplayMode.AlwaysVisible,
+            ShowRunningIndicators = false,
+            ShowRunAppSeparator = false,
+            EnableWindowPreviews = false,
+            EnableGenieMinimize = false,
             AnimationIntensity = AnimationIntensity.Dramatic,
             SystemSurfacesEnabled = true,
             WorkspaceNames = ["工作区 1", "开发"],
+            LaunchpadAppIds = ["notepad", "files"],
         };
 
         try
@@ -60,6 +67,38 @@ public sealed class JsonDockSettingsStoreTests
             var settings = await store.LoadAsync(path);
 
             Assert.Equal(DockSettings.CreateDefault(), settings);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Loading_legacy_schema_migrates_to_mydock_default_icon_metrics()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+        var path = Path.Combine(directory, "settings.json");
+        Directory.CreateDirectory(directory);
+        await File.WriteAllTextAsync(
+            path,
+            """
+            {
+              "schemaVersion": 1,
+              "pinnedAppIds": ["files"],
+              "iconSize": 48,
+              "itemSpacing": 6
+            }
+            """);
+        var store = new JsonDockSettingsStore();
+
+        try
+        {
+            var settings = await store.LoadAsync(path);
+
+            Assert.Equal(DockSettings.CurrentSchemaVersion, settings.SchemaVersion);
+            Assert.Equal(64, settings.IconSize);
+            Assert.Equal(128, settings.MaxIconSize);
         }
         finally
         {

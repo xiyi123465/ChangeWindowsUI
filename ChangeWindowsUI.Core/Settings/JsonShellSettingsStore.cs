@@ -35,7 +35,7 @@ public sealed class JsonShellSettingsStore : IShellSettingsStore
                 ? property.GetInt32()
                 : 1;
 
-            if (version == DockSettings.CurrentSchemaVersion)
+            if (version <= DockSettings.CurrentSchemaVersion)
             {
                 var dockSettings = document.RootElement.Deserialize<DockSettings>(
                     SerializerOptions) ?? DockSettings.CreateDefault();
@@ -123,10 +123,15 @@ public sealed class JsonShellSettingsStore : IShellSettingsStore
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray(),
             IconSize = Math.Clamp(settings.IconSize, 48, 96),
+            MaxIconSize = Math.Clamp(settings.MaxIconSize, 64, 160),
             ItemSpacing = Math.Clamp(settings.ItemSpacing, 6, 24),
             WorkspaceNames = workspaceNames.Length == 0
                 ? defaults.WorkspaceNames
                 : workspaceNames,
+            LaunchpadAppIds = (settings.LaunchpadAppIds ?? [])
+                .Where(appId => !string.IsNullOrWhiteSpace(appId))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray(),
         };
     }
 }

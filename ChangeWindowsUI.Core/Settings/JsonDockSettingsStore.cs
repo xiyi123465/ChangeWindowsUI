@@ -88,6 +88,7 @@ public sealed class JsonDockSettingsStore : ISettingsStore
             return defaults;
         }
 
+        var isLegacy = settings.SchemaVersion < DockSettings.CurrentSchemaVersion;
         return settings with
         {
             SchemaVersion = DockSettings.CurrentSchemaVersion,
@@ -95,12 +96,21 @@ public sealed class JsonDockSettingsStore : ISettingsStore
                 .Where(appId => !string.IsNullOrWhiteSpace(appId))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray(),
-            IconSize = Math.Clamp(settings.IconSize, 48, 96),
+            IconSize = isLegacy
+                ? defaults.IconSize
+                : Math.Clamp(settings.IconSize, 48, 96),
+            MaxIconSize = isLegacy
+                ? defaults.MaxIconSize
+                : Math.Clamp(settings.MaxIconSize, 64, 160),
             ItemSpacing = Math.Clamp(settings.ItemSpacing, 6, 24),
             WorkspaceNames = (settings.WorkspaceNames ?? [])
                 .Where(name => !string.IsNullOrWhiteSpace(name))
                 .Distinct(StringComparer.CurrentCultureIgnoreCase)
                 .DefaultIfEmpty("工作区 1")
+                .ToArray(),
+            LaunchpadAppIds = (settings.LaunchpadAppIds ?? [])
+                .Where(appId => !string.IsNullOrWhiteSpace(appId))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray(),
         };
     }

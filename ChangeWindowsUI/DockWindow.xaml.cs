@@ -11,6 +11,7 @@ using Microsoft.UI.Dispatching;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
 using Windows.Foundation;
@@ -27,6 +28,10 @@ internal sealed partial class DockWindow : Window
     private bool _suppressNextClick;
     private DockItemViewModel? _activeDragItem;
     private readonly DispatcherQueueTimer _visibilityTimer;
+    private readonly DispatcherQueueTimer _hoverTimer;
+    private Button? _hoverButton;
+    private DockItemViewModel? _hoverItem;
+    private Flyout? _previewFlyout;
     private bool _windowHidden;
     private DateTimeOffset _forceVisibleUntil;
     private bool? _lastFullscreenState;
@@ -49,6 +54,11 @@ internal sealed partial class DockWindow : Window
         _visibilityTimer.IsRepeating = true;
         _visibilityTimer.Tick += (_, _) => UpdateVisibility();
         _visibilityTimer.Start();
+
+        _hoverTimer = DispatcherQueue.CreateTimer();
+        _hoverTimer.Interval = TimeSpan.FromMilliseconds(520);
+        _hoverTimer.IsRepeating = false;
+        _hoverTimer.Tick += (_, _) => ShowWindowPreview();
     }
 
     internal DockViewModel ViewModel { get; }
@@ -59,12 +69,15 @@ internal sealed partial class DockWindow : Window
 
     internal event EventHandler? WorkspacesRequested;
 
+    internal event EventHandler? LaunchpadRequested;
+
     internal void ShowDock()
     {
         _forceVisibleUntil = DateTimeOffset.UtcNow.AddSeconds(5);
         _windowHidden = false;
         _visibilityTimer.Start();
         AppWindow.Show(false);
+        WindowChrome.RemoveSystemBorder(WindowNative.GetWindowHandle(this));
         PositionDock();
         var windowHandle = WindowNative.GetWindowHandle(this);
         AppLog.Write("dock-visible", NativeMethods.IsWindowVisible(windowHandle).ToString());
@@ -104,6 +117,8 @@ internal sealed partial class DockWindow : Window
             presenter.IsMinimizable = false;
             presenter.IsAlwaysOnTop = true;
         }
+
+        ApplyDisplayMode();
     }
 
     private void OnRootLoaded(object sender, RoutedEventArgs eventArgs)
@@ -118,6 +133,7 @@ internal sealed partial class DockWindow : Window
         {
             PositionDock();
             UpdateDockPanelSpacing();
+            ApplyDisplayMode();
 
             if (ViewModel.Settings.ReduceMotion || ViewModel.AnimationsPaused)
             {
@@ -161,7 +177,7 @@ internal sealed partial class DockWindow : Window
             ViewModel.Items.Count,
             ViewModel.Settings.IconSize,
             ViewModel.Settings.ItemSpacing,
-            utilityButtonCount: 3);
+            utilityButtonCount: 4);
         var width = Math.Min(
             Math.Max((int)(220 * scale), (int)(metrics.Width * scale)),
             displayArea.WorkArea.Width - (int)(24 * scale));
@@ -222,7 +238,13 @@ internal sealed partial class DockWindow : Window
             AppLog.Write("dock-fullscreen-state", fullscreen.ToString());
         }
 
-        var requiresEdgeReveal = ViewModel.Settings.DockAutoHide || fullscreen;
+        var displayMode = ViewModel.Settings.DockDisplayMode;
+        var requiresEdgeReveal = displayMode switch
+        {
+            DockDisplayMode.AlwaysVisible => false,
+            DockDisplayMode.Hotkey => true,
+            _ => fullscreen,
+        };
         var nearBottom = IsCursorNearPrimaryBottom();
 
         if (requiresEdgeReveal && !nearBottom)
@@ -271,7 +293,15 @@ internal sealed partial class DockWindow : Window
         }
 
         PlayBounce(button);
-        await ViewModel.HandleAppClickAsync(item);
+        var action = await ViewModel.HandleAppClickAsync(item);
+
+        if (action == DockActionKind.Minimize
+            && ViewModel.Settings.EnableGenieMinimize
+            && !ViewModel.Settings.ReduceMotion
+            && !ViewModel.AnimationsPaused)
+        {
+            PlayMinimizeToDockAnimation(button);
+        }
     }
 
     private void OnAddAppClick(object sender, RoutedEventArgs eventArgs)
@@ -284,6 +314,11 @@ internal sealed partial class DockWindow : Window
         MissionControlRequested?.Invoke(this, EventArgs.Empty);
     }
 
+    private void OnLaunchpadClick(object sender, RoutedEventArgs eventArgs)
+    {
+        LaunchpadRequested?.Invoke(this, EventArgs.Empty);
+    }
+
     private void OnWorkspacesClick(object sender, RoutedEventArgs eventArgs)
     {
         WorkspacesRequested?.Invoke(this, EventArgs.Empty);
@@ -294,6 +329,19 @@ internal sealed partial class DockWindow : Window
         if (DockItems.ItemsPanelRoot is StackPanel panel)
         {
             panel.Spacing = ViewModel.Settings.ItemSpacing;
+        }
+
+        RunAppSeparator.Visibility = ViewModel.Settings.ShowRunAppSeparator
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+    }
+
+    private void ApplyDisplayMode()
+    {
+        if (AppWindow.Presenter is OverlappedPresenter presenter)
+        {
+            presenter.IsAlwaysOnTop =
+                ViewModel.Settings.DockDisplayMode != DockDisplayMode.BottomLayer;
         }
     }
 
@@ -361,12 +409,16 @@ internal sealed partial class DockWindow : Window
         }
 
         var pointerPosition = eventArgs.GetCurrentPoint(DockItems).Position;
-        var amplitude = ViewModel.Settings.AnimationIntensity switch
+        var intensityFactor = ViewModel.Settings.AnimationIntensity switch
         {
-            AnimationIntensity.Dramatic => 0.34,
-            AnimationIntensity.Subtle => 0.14,
-            _ => 0.32,
+            AnimationIntensity.Dramatic => 0.7,
+            AnimationIntensity.Subtle => 0.25,
+            _ => 0.45,
         };
+        var configuredMagnification = Math.Max(
+            0,
+            ViewModel.Settings.MaxIconSize / ViewModel.Settings.IconSize - 1);
+        var amplitude = Math.Min(0.55, configuredMagnification * intensityFactor);
         var influenceRadius = Math.Max(96, ViewModel.Settings.IconSize * 2.2);
 
         for (var index = 0; index < ViewModel.Items.Count; index++)
@@ -488,6 +540,123 @@ internal sealed partial class DockWindow : Window
         _dragArmed = false;
         _suppressNextClick = false;
         button.CapturePointer(eventArgs.Pointer);
+    }
+
+    private void OnDockItemPointerEntered(object sender, PointerRoutedEventArgs eventArgs)
+    {
+        if (!ViewModel.Settings.EnableWindowPreviews
+            || sender is not Button { DataContext: DockItemViewModel item } button
+            || item.Windows.Count == 0)
+        {
+            return;
+        }
+
+        _hoverButton = button;
+        _hoverItem = item;
+        _hoverTimer.Stop();
+        _hoverTimer.Start();
+    }
+
+    private void OnDockItemPointerExited(object sender, PointerRoutedEventArgs eventArgs)
+    {
+        _hoverTimer.Stop();
+        _hoverButton = null;
+        _hoverItem = null;
+        _previewFlyout?.Hide();
+        _previewFlyout = null;
+    }
+
+    private void ShowWindowPreview()
+    {
+        if (_hoverButton is null || _hoverItem is null)
+        {
+            return;
+        }
+
+        var panel = new StackPanel
+        {
+            Width = 300,
+            Spacing = 6,
+        };
+        panel.Children.Add(new TextBlock
+        {
+            Text = _hoverItem.DisplayName,
+            FontSize = 15,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+        });
+
+        foreach (var window in _hoverItem.Windows.Take(6))
+        {
+            var windowButton = new Button
+            {
+                Content = new StackPanel
+                {
+                    Spacing = 2,
+                    Children =
+                    {
+                        new TextBlock
+                        {
+                            Text = string.IsNullOrWhiteSpace(window.Title)
+                                ? $"窗口 {window.Handle}"
+                                : window.Title,
+                            TextTrimming = TextTrimming.CharacterEllipsis,
+                        },
+                        new TextBlock
+                        {
+                            Text = window.IsMinimized ? "已最小化" : "运行中",
+                            FontSize = 11,
+                            Opacity = 0.65,
+                        },
+                    },
+                },
+                HorizontalContentAlignment = HorizontalAlignment.Left,
+                Tag = window.Handle,
+            };
+            windowButton.Click += (_, _) =>
+            {
+                WindowService.Restore(window);
+                _previewFlyout?.Hide();
+            };
+            panel.Children.Add(windowButton);
+        }
+
+        if (_hoverItem.Windows.Count > 6)
+        {
+            panel.Children.Add(new TextBlock
+            {
+                Text = $"还有 {_hoverItem.Windows.Count - 6} 个窗口",
+                FontSize = 11,
+                Opacity = 0.65,
+            });
+        }
+
+        _previewFlyout = new Flyout
+        {
+            Content = panel,
+            Placement = FlyoutPlacementMode.Top,
+        };
+        _previewFlyout.Closed += (_, _) => _previewFlyout = null;
+        _previewFlyout.ShowAt(_hoverButton);
+    }
+
+    private static void PlayMinimizeToDockAnimation(FrameworkElement element)
+    {
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        var compositor = visual.Compositor;
+        visual.CenterPoint = new Vector3(
+            (float)element.ActualWidth / 2,
+            (float)element.ActualHeight,
+            0);
+        var animation = compositor.CreateVector3KeyFrameAnimation();
+        animation.InsertKeyFrame(
+            0.35f,
+            new Vector3(0.92f, 0.65f, 1),
+            compositor.CreateCubicBezierEasingFunction(
+                new Vector2(0.2f, 0.8f),
+                new Vector2(0.2f, 1)));
+        animation.InsertKeyFrame(1, Vector3.One);
+        animation.Duration = TimeSpan.FromMilliseconds(300);
+        visual.StartAnimation("Scale", animation);
     }
 
     private void OnDockItemPointerMoved(object sender, PointerRoutedEventArgs eventArgs)
