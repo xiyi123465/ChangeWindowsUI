@@ -1,0 +1,10 @@
+{
+  "profiles": {
+    "ChangeWindowsUI (Package)": {
+      "commandName": "MsixPackage"
+    },
+    "ChangeWindowsUI (Unpackaged)": {
+      "commandName": "Project"
+    }
+  }
+}
