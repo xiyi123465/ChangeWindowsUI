@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices.WindowsRuntime;
+using ChangeWindowsUI.Core.Layout;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Graphics.Imaging;
 using Windows.Storage.Streams;
@@ -76,8 +77,27 @@ internal static class IconImageNormalizer
             croppedWidth,
             croppedHeight,
             BitmapAlphaMode.Premultiplied);
+        var layout = IconCanvasPlanner.Calculate(croppedWidth, croppedHeight);
+        var canvasPixels = new byte[layout.CanvasSize * layout.CanvasSize * 4];
+
+        for (var y = 0; y < croppedHeight; y++)
+        {
+            System.Buffer.BlockCopy(
+                croppedPixels,
+                y * croppedWidth * 4,
+                canvasPixels,
+                ((layout.Top + y) * layout.CanvasSize + layout.Left) * 4,
+                croppedWidth * 4);
+        }
+
+        using var canvasBitmap = SoftwareBitmap.CreateCopyFromBuffer(
+            canvasPixels.AsBuffer(),
+            BitmapPixelFormat.Bgra8,
+            layout.CanvasSize,
+            layout.CanvasSize,
+            BitmapAlphaMode.Premultiplied);
         var source = new SoftwareBitmapSource();
-        await source.SetBitmapAsync(croppedBitmap);
+        await source.SetBitmapAsync(canvasBitmap);
         return source;
     }
 }

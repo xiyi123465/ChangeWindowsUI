@@ -8,10 +8,18 @@ internal static class NativeMethods
     internal const int GwlExStyle = -20;
     internal const int GwlStyle = -16;
     internal const long WsCaption = 0x00C00000;
+    internal const long WsThickFrame = 0x00040000;
+    internal const long WsSysMenu = 0x00080000;
+    internal const long WsMinimizeBox = 0x00020000;
+    internal const long WsMaximizeBox = 0x00010000;
     internal const long WsExToolWindow = 0x00000080;
     internal const long WsExNoActivate = 0x08000000;
     internal const long WsExTransparent = 0x00000020;
     internal const int DwmwaCloaked = 14;
+    internal const uint DwmwaWindowCornerPreference = 33;
+    internal const uint DwmwaBorderColor = 34;
+    internal const int DwmwcpDoNotRound = 1;
+    internal const uint DwmwaColorNone = 0xFFFFFFFE;
     internal const int SwHide = 0;
     internal const int SwShow = 5;
     internal const int SwMinimize = 6;
@@ -37,6 +45,9 @@ internal static class NativeMethods
     internal const uint SwpNoActivate = 0x0010;
     internal const uint SwpShowWindow = 0x0040;
     internal const uint SwpNoZOrder = 0x0004;
+    internal const uint SwpNoSize = 0x0001;
+    internal const uint SwpNoMove = 0x0002;
+    internal const uint SwpFrameChanged = 0x0020;
 
     internal delegate bool EnumWindowsProc(nint windowHandle, nint parameter);
 
@@ -64,6 +75,12 @@ internal static class NativeMethods
     internal static extern int GetWindowText(
         nint windowHandle,
         StringBuilder text,
+        int maximumCount);
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    internal static extern int GetClassName(
+        nint windowHandle,
+        StringBuilder className,
         int maximumCount);
 
     [DllImport("user32.dll")]
@@ -168,6 +185,13 @@ internal static class NativeMethods
         nint windowHandle,
         int attribute,
         out int value,
+        int valueSize);
+
+    [DllImport("dwmapi.dll")]
+    internal static extern int DwmSetWindowAttribute(
+        nint windowHandle,
+        uint attribute,
+        ref uint value,
         int valueSize);
 
     [DllImport("dwmapi.dll")]

@@ -26,6 +26,9 @@ public static class BrokerRuntime
     public static async Task<int> RunAsync(string[] args)
     {
         var options = BrokerOptions.Parse(args);
+        BrokerLog.Write(
+            "started",
+            $"pipe={options.PipeName},parent={options.ParentProcessId},restart={options.RestartAumid}");
         using var mutex = new Mutex(
             initiallyOwned: true,
             $@"Local\{options.PipeName}.Mutex",
@@ -33,11 +36,13 @@ public static class BrokerRuntime
 
         if (!isFirstInstance)
         {
+            BrokerLog.Write("duplicate-instance");
             return 2;
         }
 
         using var cancellation = new CancellationTokenSource();
         using var parentMonitor = StartParentMonitor(options.ParentProcessId, cancellation);
+        var shutdownRequested = false;
 
         try
         {
@@ -58,6 +63,7 @@ public static class BrokerRuntime
 
                 if (shutdown)
                 {
+                    shutdownRequested = true;
                     break;
                 }
 
@@ -72,6 +78,17 @@ public static class BrokerRuntime
             using var restoreTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
             await SystemSurfaces.RestoreAsync(restoreTimeout.Token);
             TryDeleteReadyMarker(options.ReadyPath);
+            BrokerLog.Write(
+                "stopping",
+                $"parentExited={parentMonitor?.ParentExited},shutdown={shutdownRequested}");
+
+            if (BrokerRestartPolicy.ShouldRestartShell(
+                parentMonitor?.ParentExited == true,
+                shutdownRequested,
+                options.RestartAumid))
+            {
+                TryRestartShell(options.RestartAumid!);
+            }
         }
 
         return 0;
@@ -265,7 +282,7 @@ public static class BrokerRuntime
             request.RequestId);
     }
 
-    private static IDisposable? StartParentMonitor(
+    private static ParentProcessMonitor? StartParentMonitor(
         int? parentProcessId,
         CancellationTokenSource cancellation)
     {
@@ -277,14 +294,55 @@ public static class BrokerRuntime
         try
         {
             var parent = Process.GetProcessById(parentProcessId.Value);
+            var monitor = new ParentProcessMonitor(parent, cancellation);
             parent.EnableRaisingEvents = true;
-            parent.Exited += (_, _) => cancellation.Cancel();
-            return parent;
+            parent.Exited += (_, _) =>
+            {
+                monitor.ParentExited = true;
+                BrokerLog.Write("parent-exited");
+                cancellation.Cancel();
+            };
+            return monitor;
         }
         catch (ArgumentException)
         {
             cancellation.Cancel();
             return null;
+        }
+    }
+
+    private static void TryRestartShell(string aumid)
+    {
+        try
+        {
+            var restartGuardPath = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "ChangeWindowsUI",
+                "shell-restart.guard");
+
+            if (File.Exists(restartGuardPath)
+                && DateTime.UtcNow - File.GetLastWriteTimeUtc(restartGuardPath)
+                    < TimeSpan.FromSeconds(30))
+            {
+                BrokerLog.Write("shell-restart-throttled", restartGuardPath);
+                return;
+            }
+
+            Directory.CreateDirectory(Path.GetDirectoryName(restartGuardPath)!);
+            File.WriteAllText(restartGuardPath, DateTimeOffset.UtcNow.ToString("O"));
+            var startInfo = new ProcessStartInfo("explorer.exe")
+            {
+                UseShellExecute = true,
+            };
+            startInfo.ArgumentList.Add($"shell:AppsFolder\\{aumid}");
+            Process.Start(startInfo);
+            BrokerLog.Write("shell-restart-requested", aumid);
+        }
+        catch (Exception exception) when (
+            exception is InvalidOperationException
+            or global::System.ComponentModel.Win32Exception)
+        {
+            BrokerLog.Write("shell-restart-failed", exception.ToString());
         }
     }
 
@@ -310,13 +368,15 @@ public static class BrokerRuntime
     private sealed record BrokerOptions(
         string PipeName,
         int? ParentProcessId,
-        string? ReadyPath)
+        string? ReadyPath,
+        string? RestartAumid)
     {
         public static BrokerOptions Parse(string[] args)
         {
             string? pipeName = null;
             int? parentProcessId = null;
             string? readyPath = null;
+            string? restartAumid = null;
 
             for (var index = 0; index < args.Length; index++)
             {
@@ -331,6 +391,9 @@ public static class BrokerRuntime
                     case "--ready-path" when index + 1 < args.Length:
                         readyPath = args[++index];
                         break;
+                    case "--restart-aumid" when index + 1 < args.Length:
+                        restartAumid = args[++index];
+                        break;
                 }
             }
 
@@ -339,7 +402,21 @@ public static class BrokerRuntime
                     ? BrokerPipeNames.GetForCurrentUser()
                     : pipeName,
                 parentProcessId,
-                readyPath);
+                readyPath,
+                restartAumid);
+        }
+    }
+
+    private sealed class ParentProcessMonitor(
+        Process process,
+        CancellationTokenSource cancellation) : IDisposable
+    {
+        internal bool ParentExited { get; set; }
+
+        public void Dispose()
+        {
+            process.Dispose();
+            cancellation.Dispose();
         }
     }
 }

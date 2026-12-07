@@ -19,9 +19,9 @@ public sealed class DockLayoutMetricsTests
     {
         var metrics = DockLayoutMetrics.Calculate(itemCount: 3, iconSize: 20, itemSpacing: 4);
 
-        Assert.Equal(40, metrics.IconSize);
-        Assert.Equal(52, metrics.ItemHitSize);
-        Assert.True(metrics.Height >= 72);
+        Assert.Equal(48, metrics.IconSize);
+        Assert.Equal(60, metrics.ItemHitSize);
+        Assert.True(metrics.Height >= 84);
     }
 
     [Fact]

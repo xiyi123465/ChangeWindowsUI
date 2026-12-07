@@ -9,9 +9,9 @@ public sealed record ShellSettings
     public IReadOnlyList<string> PinnedAppIds { get; init; } =
         ["files", "settings", "notepad", "terminal", "browser"];
 
-    public double IconSize { get; init; } = 48;
+    public double IconSize { get; init; } = 52;
 
-    public double ItemSpacing { get; init; } = 8;
+    public double ItemSpacing { get; init; } = 6;
 
     public AnimationIntensity AnimationIntensity { get; init; } = AnimationIntensity.Balanced;
 

@@ -48,7 +48,11 @@ public sealed class SystemSurfaceController
         {
             if (!enabled)
             {
-                return await RestoreCoreAsync(cancellationToken);
+                var restoreResult = await RestoreCoreAsync(cancellationToken);
+                BrokerLog.Write(
+                    "system-surfaces-disabled",
+                    restoreResult.Succeeded.ToString());
+                return restoreResult;
             }
 
             if (File.Exists(_journalPath))
@@ -64,12 +68,14 @@ public sealed class SystemSurfaceController
             {
                 _adapter.Restore(snapshot);
                 TryDeleteJournal();
+                BrokerLog.Write("system-surfaces-enable-failed");
                 return new SystemSurfaceOperationResult(
                     false,
                     null,
                     "Windows rejected one or more shell surface changes.");
             }
 
+            BrokerLog.Write("system-surfaces-enabled", _journalPath);
             return new SystemSurfaceOperationResult(
                 true,
                 new ChangeWindowsUI.Core.Shell.SystemStateMessage(
@@ -147,6 +153,7 @@ public sealed class SystemSurfaceController
 
             if (snapshot is null || !_adapter.Restore(snapshot))
             {
+                BrokerLog.Write("system-surfaces-restore-failed", _journalPath);
                 return new SystemSurfaceOperationResult(
                     false,
                     null,
@@ -154,6 +161,7 @@ public sealed class SystemSurfaceController
             }
 
             TryDeleteJournal();
+            BrokerLog.Write("system-surfaces-restored", _journalPath);
             return new SystemSurfaceOperationResult(
                 true,
                 new ChangeWindowsUI.Core.Shell.SystemStateMessage(

@@ -94,7 +94,7 @@
                             <Slider
                                 x:Name="IconSizeSlider"
                                 Maximum="96"
-                                Minimum="40"
+                                Minimum="48"
                                 StepFrequency="2"
                                 ValueChanged="OnSettingValueChanged" />
                         </StackPanel>
@@ -104,7 +104,7 @@
                             <Slider
                                 x:Name="SpacingSlider"
                                 Maximum="24"
-                                Minimum="0"
+                                Minimum="6"
                                 StepFrequency="2"
                                 ValueChanged="OnSettingValueChanged" />
                         </StackPanel>

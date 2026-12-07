@@ -82,6 +82,7 @@ internal sealed partial class MenuBarWindow : Window
     private void ConfigureWindow()
     {
         AppWindow.IsShownInSwitchers = false;
+        WindowChrome.RemoveSystemBorder(WindowNative.GetWindowHandle(this));
 
         if (AppWindow.Presenter is OverlappedPresenter presenter)
         {

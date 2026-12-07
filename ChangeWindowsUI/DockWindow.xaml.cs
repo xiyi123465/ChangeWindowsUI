@@ -93,13 +93,8 @@ internal sealed partial class DockWindow : Window
     private void ConfigureWindow()
     {
         var windowHandle = WindowNative.GetWindowHandle(this);
-        var extendedStyle = NativeMethods.GetWindowLongPtr(
-            windowHandle,
-            NativeMethods.GwlExStyle).ToInt64();
-        NativeMethods.SetWindowLongPtr(
-            windowHandle,
-            NativeMethods.GwlExStyle,
-            (nint)(extendedStyle | NativeMethods.WsExToolWindow));
+        AppWindow.IsShownInSwitchers = false;
+        WindowChrome.RemoveSystemBorder(windowHandle);
 
         if (AppWindow.Presenter is OverlappedPresenter presenter)
         {
@@ -182,7 +177,10 @@ internal sealed partial class DockWindow : Window
         AppLog.Write(
             "dock-position",
             $"left={left},top={top},width={width},height={height},scale={scale},work={displayArea.WorkArea}");
-        ApplyPillRegion(width, height, (int)(22 * scale));
+        ApplyPillRegion(
+            width,
+            height,
+            (int)Math.Round(DockLayoutMetrics.SurfaceCornerRadius * scale));
     }
 
     private void ApplyPillRegion(int width, int height, int radius)
@@ -191,8 +189,8 @@ internal sealed partial class DockWindow : Window
         var region = NativeMethods.CreateRoundRectRgn(
             0,
             0,
-            width + 1,
-            height + 1,
+            width,
+            height,
             radius * 2,
             radius * 2);
 

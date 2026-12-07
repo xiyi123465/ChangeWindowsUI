@@ -95,8 +95,8 @@ public sealed class JsonDockSettingsStore : ISettingsStore
                 .Where(appId => !string.IsNullOrWhiteSpace(appId))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray(),
-            IconSize = Math.Clamp(settings.IconSize, 40, 96),
-            ItemSpacing = Math.Clamp(settings.ItemSpacing, 0, 24),
+            IconSize = Math.Clamp(settings.IconSize, 48, 96),
+            ItemSpacing = Math.Clamp(settings.ItemSpacing, 6, 24),
             WorkspaceNames = (settings.WorkspaceNames ?? [])
                 .Where(name => !string.IsNullOrWhiteSpace(name))
                 .Distinct(StringComparer.CurrentCultureIgnoreCase)

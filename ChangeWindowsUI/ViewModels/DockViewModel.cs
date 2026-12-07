@@ -190,8 +190,8 @@ public sealed class DockViewModel : IDisposable
     {
         var normalized = settings with
         {
-            IconSize = Math.Clamp(settings.IconSize, 40, 96),
-            ItemSpacing = Math.Clamp(settings.ItemSpacing, 0, 24),
+            IconSize = Math.Clamp(settings.IconSize, 48, 96),
+            ItemSpacing = Math.Clamp(settings.ItemSpacing, 6, 24),
         };
 
         if (normalized.TaskbarAutoHide != _settings.TaskbarAutoHide

@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using ChangeWindowsUI.Core.Shell;
+using Windows.ApplicationModel;
 
 namespace ChangeWindowsUI.Services;
 
@@ -28,6 +29,15 @@ internal sealed class BrokerProcessLauncher : IAsyncDisposable
         };
         startInfo.ArgumentList.Add("--parent-pid");
         startInfo.ArgumentList.Add(Environment.ProcessId.ToString());
+
+        try
+        {
+            startInfo.ArgumentList.Add("--restart-aumid");
+            startInfo.ArgumentList.Add(AppInfo.Current.AppUserModelId);
+        }
+        catch (InvalidOperationException)
+        {
+        }
 
         _brokerProcess = Process.Start(startInfo);
 
