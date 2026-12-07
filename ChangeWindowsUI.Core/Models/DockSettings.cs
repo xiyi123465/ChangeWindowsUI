@@ -16,7 +16,7 @@ public sealed record DockSettings
     public IReadOnlyList<string> PinnedAppIds { get; init; } =
         ["files", "settings", "notepad", "terminal", "browser"];
 
-    public double IconSize { get; init; } = 56;
+    public double IconSize { get; init; } = 48;
 
     public double ItemSpacing { get; init; } = 8;
 

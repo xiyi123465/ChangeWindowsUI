@@ -257,11 +257,6 @@ public sealed class DockViewModel : IDisposable
                 app => app.Id,
                 StringComparer.OrdinalIgnoreCase);
             var orderedIds = _settings.PinnedAppIds
-                .Concat(groups
-                    .Select(group => group.AppId)
-                    .Where(id => !_settings.PinnedAppIds.Contains(
-                        id,
-                        StringComparer.OrdinalIgnoreCase)))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToArray();
 

@@ -26,26 +26,29 @@ internal sealed class AppIconLoader
         {
             try
             {
-                image = await ShellIconExtractor.TryLoadAsync(path);
-
-                if (image is not null)
-                {
-                    _cache[app.Id] = image;
-                    return image;
-                }
-
                 var file = await StorageFile.GetFileFromPathAsync(path);
                 using var thumbnail = await file.GetThumbnailAsync(
                     ThumbnailMode.SingleItem,
-                    64,
-                    ThumbnailOptions.UseCurrentScale);
+                    128,
+                    ThumbnailOptions.ResizeThumbnail);
                 var bitmap = new BitmapImage();
                 await bitmap.SetSourceAsync(thumbnail);
                 image = bitmap;
             }
-            catch (Exception exception)
+            catch (Exception)
             {
-                AppLog.Write("icon-load-failed", $"{app.Id}: {exception.Message}");
+            }
+
+            if (image is null)
+            {
+                try
+                {
+                    image = await ShellIconExtractor.TryLoadAsync(path, 128);
+                }
+                catch (Exception exception)
+                {
+                    AppLog.Write("icon-load-failed", $"{app.Id}: {exception.Message}");
+                }
             }
         }
 

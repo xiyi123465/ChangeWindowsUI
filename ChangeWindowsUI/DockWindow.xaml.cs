@@ -98,6 +98,11 @@ internal sealed partial class DockWindow : Window
         {
             PositionDock();
             UpdateDockPanelSpacing();
+
+            if (ViewModel.Settings.ReduceMotion || ViewModel.AnimationsPaused)
+            {
+                ResetDockMagnification(animated: false);
+            }
         });
     }
 
@@ -370,10 +375,11 @@ internal sealed partial class DockWindow : Window
         var pointerPosition = eventArgs.GetCurrentPoint(DockItems).Position;
         var amplitude = ViewModel.Settings.AnimationIntensity switch
         {
-            AnimationIntensity.Dramatic => 0.48,
-            AnimationIntensity.Subtle => 0.20,
-            _ => 0.35,
+            AnimationIntensity.Dramatic => 0.34,
+            AnimationIntensity.Subtle => 0.14,
+            _ => 0.32,
         };
+        var influenceRadius = Math.Max(96, ViewModel.Settings.IconSize * 2.2);
 
         for (var index = 0; index < ViewModel.Items.Count; index++)
         {
@@ -385,9 +391,11 @@ internal sealed partial class DockWindow : Window
             var center = container
                 .TransformToVisual(DockItems)
                 .TransformPoint(new Point(container.ActualWidth / 2, container.ActualHeight / 2));
-            var influence = Math.Max(0, 1 - Math.Abs(pointerPosition.X - center.X) / 120);
-            var easedInfluence = influence * influence * (3 - 2 * influence);
-            AnimateScale(container, 1 + amplitude * easedInfluence, 150);
+            var scale = DockMagnification.CalculateScale(
+                Math.Abs(pointerPosition.X - center.X),
+                influenceRadius,
+                amplitude);
+            SetScaleImmediately(container, scale);
         }
     }
 
@@ -396,15 +404,33 @@ internal sealed partial class DockWindow : Window
         ResetDockMagnification();
     }
 
-    private void ResetDockMagnification()
+    private void ResetDockMagnification(bool animated = true)
     {
         for (var index = 0; index < ViewModel.Items.Count; index++)
         {
             if (DockItems.ContainerFromIndex(index) is FrameworkElement container)
             {
-                AnimateScale(container, 1, 180);
+                if (animated)
+                {
+                    AnimateScale(container, 1, 220);
+                }
+                else
+                {
+                    SetScaleImmediately(container, 1);
+                }
             }
         }
+    }
+
+    private static void SetScaleImmediately(FrameworkElement element, double scale)
+    {
+        var visual = ElementCompositionPreview.GetElementVisual(element);
+        visual.CenterPoint = new Vector3(
+            (float)element.ActualWidth / 2,
+            (float)element.ActualHeight,
+            0);
+        visual.StopAnimation("Scale");
+        visual.Scale = new Vector3((float)scale, (float)scale, 1);
     }
 
     private void PlayBounce(UIElement element)
@@ -455,8 +481,8 @@ internal sealed partial class DockWindow : Window
             1,
             new Vector3((float)scale, (float)scale, 1),
             compositor.CreateCubicBezierEasingFunction(
-                new Vector2(0.18f, 0.89f),
-                new Vector2(0.32f, 1.28f)));
+                new Vector2(0.2f, 0.8f),
+                new Vector2(0.2f, 1)));
         animation.Duration = TimeSpan.FromMilliseconds(durationMilliseconds);
         visual.StartAnimation("Scale", animation);
     }
