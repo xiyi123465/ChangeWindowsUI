@@ -30,6 +30,7 @@ internal sealed partial class DockWindow : Window
     private bool _windowHidden;
     private DateTimeOffset _forceVisibleUntil;
     private bool? _lastFullscreenState;
+    private AppPickerWindow? _appPickerWindow;
 
     internal DockWindow(DockViewModel viewModel, IWindowService windowService)
     {
@@ -40,6 +41,7 @@ internal sealed partial class DockWindow : Window
         ConfigureWindow();
         RootGrid.Loaded += OnRootLoaded;
         ViewModel.SettingsChanged += OnSettingsChanged;
+        ViewModel.LayoutChanged += OnLayoutChanged;
         ViewModel.ErrorOccurred += OnErrorOccurred;
 
         _visibilityTimer = DispatcherQueue.CreateTimer();
@@ -63,6 +65,19 @@ internal sealed partial class DockWindow : Window
         AppLog.Write("dock-visible", NativeMethods.IsWindowVisible(windowHandle).ToString());
     }
 
+    internal void ShowAppPicker()
+    {
+        if (_appPickerWindow is not null)
+        {
+            _appPickerWindow.Activate();
+            return;
+        }
+
+        _appPickerWindow = new AppPickerWindow(ViewModel);
+        _appPickerWindow.Closed += (_, _) => _appPickerWindow = null;
+        _appPickerWindow.Activate();
+    }
+
     private void ConfigureWindow()
     {
         var windowHandle = WindowNative.GetWindowHandle(this);
@@ -82,8 +97,6 @@ internal sealed partial class DockWindow : Window
             presenter.IsMinimizable = false;
             presenter.IsAlwaysOnTop = true;
         }
-
-        AppWindow.IsShownInSwitchers = false;
     }
 
     private void OnRootLoaded(object sender, RoutedEventArgs eventArgs)
@@ -104,6 +117,11 @@ internal sealed partial class DockWindow : Window
                 ResetDockMagnification(animated: false);
             }
         });
+    }
+
+    private void OnLayoutChanged(object? sender, EventArgs eventArgs)
+    {
+        DispatcherQueue.TryEnqueue(PositionDock);
     }
 
     private void OnErrorOccurred(object? sender, string message)
@@ -245,60 +263,9 @@ internal sealed partial class DockWindow : Window
         await ViewModel.HandleAppClickAsync(item);
     }
 
-    private async void OnAddAppClick(object sender, RoutedEventArgs eventArgs)
+    private void OnAddAppClick(object sender, RoutedEventArgs eventArgs)
     {
-        var dialog = new ContentDialog
-        {
-            XamlRoot = RootGrid.XamlRoot,
-            Title = "添加应用",
-            CloseButtonText = "关闭",
-            DefaultButton = ContentDialogButton.Close,
-        };
-        var searchBox = new AutoSuggestBox
-        {
-            PlaceholderText = "搜索开始菜单应用",
-            QueryIcon = new SymbolIcon(Symbol.Find),
-        };
-        var resultList = new ListView
-        {
-            Height = 320,
-            SelectionMode = ListViewSelectionMode.Single,
-        };
-        var content = new StackPanel
-        {
-            Spacing = 12,
-            Width = 420,
-        };
-        content.Children.Add(searchBox);
-        content.Children.Add(resultList);
-        dialog.Content = content;
-        resultList.ItemsSource = await ViewModel.SearchAppsAsync(string.Empty);
-
-        var searchTimer = DispatcherQueue.CreateTimer();
-        searchTimer.Interval = TimeSpan.FromMilliseconds(250);
-        searchTimer.IsRepeating = false;
-        searchTimer.Tick += async (_, _) =>
-        {
-            var results = await ViewModel.SearchAppsAsync(searchBox.Text);
-            resultList.ItemsSource = results;
-        };
-        searchBox.TextChanged += (_, _) =>
-        {
-            searchTimer.Stop();
-            searchTimer.Start();
-        };
-        resultList.ItemClick += async (_, itemArgs) =>
-        {
-            if (itemArgs.ClickedItem is AppDescriptor app)
-            {
-                await ViewModel.AddPinnedAppAsync(app);
-                dialog.Hide();
-            }
-        };
-
-        Activate();
-        await dialog.ShowAsync();
-        searchTimer.Stop();
+        ShowAppPicker();
     }
 
     private void UpdateDockPanelSpacing()

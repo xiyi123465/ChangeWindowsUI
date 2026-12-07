@@ -56,6 +56,8 @@ public sealed class DockViewModel : IDisposable
 
     internal event EventHandler? SettingsChanged;
 
+    internal event EventHandler? LayoutChanged;
+
     internal event EventHandler<string>? ErrorOccurred;
 
     internal ObservableCollection<DockItemViewModel> Items { get; } = [];
@@ -314,6 +316,8 @@ public sealed class DockViewModel : IDisposable
                 {
                     Items.Add(item);
                 }
+
+                LayoutChanged?.Invoke(this, EventArgs.Empty);
             }
         }
         finally

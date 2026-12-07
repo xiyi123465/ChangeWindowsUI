@@ -2,6 +2,8 @@ using ChangeWindowsUI.Core.Models;
 using ChangeWindowsUI.Interop;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.ApplicationModel;
+using Windows.Foundation;
 using Windows.Storage;
 using Windows.Storage.FileProperties;
 
@@ -49,6 +51,23 @@ internal sealed class AppIconLoader
                 {
                     AppLog.Write("icon-load-failed", $"{app.Id}: {exception.Message}");
                 }
+            }
+        }
+
+        if (image is null && !string.IsNullOrWhiteSpace(app.Aumid))
+        {
+            try
+            {
+                var appInfo = AppInfo.GetFromAppUserModelId(app.Aumid);
+                var logo = appInfo.DisplayInfo.GetLogo(new Size(128, 128));
+                using var stream = await logo.OpenReadAsync();
+                var bitmap = new BitmapImage();
+                await bitmap.SetSourceAsync(stream);
+                image = bitmap;
+            }
+            catch (Exception exception)
+            {
+                AppLog.Write("aumid-icon-load-failed", $"{app.Id}: {exception.Message}");
             }
         }
 

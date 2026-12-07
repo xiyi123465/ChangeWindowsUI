@@ -81,6 +81,14 @@ public partial class App : Application
             StartTaskbarMonitor();
             _dockWindow.ShowDock();
             AppLog.Write("dock-shown");
+
+#if DEBUG
+            if (args.Arguments.Contains("--app-picker", StringComparison.OrdinalIgnoreCase)
+                || Environment.GetEnvironmentVariable("CHANGEWINDOWSUI_OPEN_APP_PICKER") == "1")
+            {
+                _dockWindow.ShowAppPicker();
+            }
+#endif
         }
         catch (Exception exception)
         {
