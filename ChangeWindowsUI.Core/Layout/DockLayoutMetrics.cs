@@ -12,7 +12,7 @@ public sealed record DockLayoutMetrics(
     private const int SeparatorArea = 21;
     private const int ItemIconInset = 12;
     private const int MinimumHeight = 72;
-    private const int VerticalPadding = 20;
+    private const int VerticalPadding = 24;
 
     public static DockLayoutMetrics Calculate(
         int itemCount,

@@ -39,7 +39,10 @@
             BorderThickness="1"
             CornerRadius="22">
 
-            <StackPanel Orientation="Horizontal" Spacing="0">
+            <StackPanel
+                VerticalAlignment="Center"
+                Orientation="Horizontal"
+                Spacing="0">
                 <ItemsControl
                     x:Name="DockItems"
                     ItemsSource="{x:Bind ViewModel.Items, Mode=OneWay}"
@@ -73,7 +76,7 @@
                                         Width="{x:Bind IconSize, Mode=OneWay}"
                                         Height="{x:Bind IconSize, Mode=OneWay}"
                                         Source="{x:Bind Icon, Mode=OneWay}"
-                                        Stretch="Uniform"
+                                        Stretch="UniformToFill"
                                         Visibility="{x:Bind IconVisibility, Mode=OneWay}" />
                                     <Border
                                         Width="{x:Bind IconSize, Mode=OneWay}"

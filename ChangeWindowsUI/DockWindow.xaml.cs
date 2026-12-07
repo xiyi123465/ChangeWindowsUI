@@ -411,7 +411,7 @@ internal sealed partial class DockWindow : Window
         var compositor = visual.Compositor;
         visual.CenterPoint = new Vector3(
             (float)element.ActualSize.X / 2,
-            (float)element.ActualSize.Y,
+            (float)element.ActualSize.Y / 2,
             0);
 
         var animation = compositor.CreateVector3KeyFrameAnimation();
@@ -441,7 +441,7 @@ internal sealed partial class DockWindow : Window
         var compositor = visual.Compositor;
         visual.CenterPoint = new Vector3(
             (float)element.ActualWidth / 2,
-            (float)element.ActualHeight,
+            (float)element.ActualHeight / 2,
             0);
         var animation = compositor.CreateVector3KeyFrameAnimation();
         animation.InsertKeyFrame(

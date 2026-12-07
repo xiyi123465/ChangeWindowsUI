@@ -11,7 +11,7 @@ public sealed class DockLayoutMetricsTests
 
         Assert.Equal(68, metrics.ItemHitSize);
         Assert.Equal(453, metrics.Width);
-        Assert.Equal(88, metrics.Height);
+        Assert.Equal(92, metrics.Height);
     }
 
     [Fact]

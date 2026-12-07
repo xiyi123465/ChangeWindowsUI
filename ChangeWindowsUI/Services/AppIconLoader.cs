@@ -1,7 +1,6 @@
 using ChangeWindowsUI.Core.Models;
 using ChangeWindowsUI.Interop;
 using Microsoft.UI.Xaml.Media;
-using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.ApplicationModel;
 using Windows.Foundation;
 using Windows.Storage;
@@ -33,9 +32,7 @@ internal sealed class AppIconLoader
                     ThumbnailMode.SingleItem,
                     128,
                     ThumbnailOptions.ResizeThumbnail);
-                var bitmap = new BitmapImage();
-                await bitmap.SetSourceAsync(thumbnail);
-                image = bitmap;
+                image = await IconImageNormalizer.NormalizeAsync(thumbnail);
             }
             catch (Exception)
             {
@@ -61,9 +58,7 @@ internal sealed class AppIconLoader
                 var appInfo = AppInfo.GetFromAppUserModelId(app.Aumid);
                 var logo = appInfo.DisplayInfo.GetLogo(new Size(128, 128));
                 using var stream = await logo.OpenReadAsync();
-                var bitmap = new BitmapImage();
-                await bitmap.SetSourceAsync(stream);
-                image = bitmap;
+                image = await IconImageNormalizer.NormalizeAsync(stream);
             }
             catch (Exception exception)
             {

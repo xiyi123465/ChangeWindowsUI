@@ -82,6 +82,7 @@ public sealed class DockViewModel : IDisposable
     internal async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
         _settings = await _settingsStore.LoadAsync(_settingsPath, cancellationToken);
+        await _catalog.SearchAsync(string.Empty, cancellationToken);
         await RefreshWindowsAsync(cancellationToken);
     }
 
