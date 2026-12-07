@@ -1,0 +1,102 @@
+using System.Text.Json;
+using ChangeWindowsUI.Core.Models;
+using ChangeWindowsUI.Core.Services;
+
+namespace ChangeWindowsUI.Core.Settings;
+
+public sealed class JsonDockSettingsStore : ISettingsStore
+{
+    private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web)
+    {
+        PropertyNameCaseInsensitive = true,
+        WriteIndented = true,
+    };
+
+    public async Task<DockSettings> LoadAsync(
+        string path,
+        CancellationToken cancellationToken = default)
+    {
+        if (!File.Exists(path))
+        {
+            return DockSettings.CreateDefault();
+        }
+
+        try
+        {
+            await using var stream = File.OpenRead(path);
+            var settings = await JsonSerializer.DeserializeAsync<DockSettings>(
+                stream,
+                SerializerOptions,
+                cancellationToken);
+
+            return Normalize(settings);
+        }
+        catch (Exception exception) when (
+            exception is IOException
+            or UnauthorizedAccessException
+            or JsonException)
+        {
+            return DockSettings.CreateDefault();
+        }
+    }
+
+    public async Task SaveAsync(
+        string path,
+        DockSettings settings,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        ArgumentNullException.ThrowIfNull(settings);
+
+        var directory = Path.GetDirectoryName(path);
+
+        if (!string.IsNullOrWhiteSpace(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        var temporaryPath = $"{path}.{Guid.NewGuid():N}.tmp";
+
+        try
+        {
+            await using (var stream = File.Create(temporaryPath))
+            {
+                await JsonSerializer.SerializeAsync(
+                    stream,
+                    Normalize(settings),
+                    SerializerOptions,
+                    cancellationToken);
+            }
+
+            File.Move(temporaryPath, path, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(temporaryPath))
+            {
+                File.Delete(temporaryPath);
+            }
+        }
+    }
+
+    private static DockSettings Normalize(DockSettings? settings)
+    {
+        var defaults = DockSettings.CreateDefault();
+
+        if (settings is null)
+        {
+            return defaults;
+        }
+
+        return settings with
+        {
+            SchemaVersion = DockSettings.CurrentSchemaVersion,
+            PinnedAppIds = (settings.PinnedAppIds ?? [])
+                .Where(appId => !string.IsNullOrWhiteSpace(appId))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray(),
+            IconSize = Math.Clamp(settings.IconSize, 40, 96),
+            ItemSpacing = Math.Clamp(settings.ItemSpacing, 0, 24),
+        };
+    }
+}

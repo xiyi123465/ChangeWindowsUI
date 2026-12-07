@@ -69,6 +69,7 @@ Testing/
 
 # Visual Studio / .NET
 .vs/
+.dotnet/
 **/bin/
 **/obj/
 *.user
@@ -78,6 +79,7 @@ Testing/
 
 # Test artifacts
 TestResults/
+.test-artifacts/
 *.coverage
 *.coveragexml
 

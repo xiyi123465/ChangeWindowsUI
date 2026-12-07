@@ -4,6 +4,8 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
+  <Project Path="ChangeWindowsUI.Core.Tests/ChangeWindowsUI.Core.Tests.csproj" />
+  <Project Path="ChangeWindowsUI.Core/ChangeWindowsUI.Core.csproj" />
   <Project Path="ChangeWindowsUI/ChangeWindowsUI.csproj">
     <Platform Solution="*|ARM64" Project="ARM64" />
     <Platform Solution="*|x64" Project="x64" />
