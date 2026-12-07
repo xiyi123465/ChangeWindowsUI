@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Globalization;
 using ChangeWindowsUI.Core.Apps;
 using ChangeWindowsUI.Core.Models;
+using ChangeWindowsUI.Core.Runtime;
 using ChangeWindowsUI.Core.Services;
 using Windows.Management.Deployment;
 
@@ -180,18 +181,34 @@ internal sealed class WindowsAppCatalogService : IAppCatalogService
 
     private static IReadOnlyList<AppDescriptor> ReadStartMenuApps()
     {
-        var shortcuts = new[]
-            {
-                Environment.GetFolderPath(Environment.SpecialFolder.StartMenu),
-                Environment.GetFolderPath(Environment.SpecialFolder.CommonStartMenu),
-            }
-            .Where(Directory.Exists)
-            .SelectMany(path => Directory.EnumerateFiles(path, "*.lnk", SearchOption.AllDirectories))
-            .Distinct(StringComparer.OrdinalIgnoreCase);
-
         var apps = new List<AppDescriptor>();
+        var shortcutPaths = new List<string>();
 
-        foreach (var shortcutPath in shortcuts)
+        foreach (var root in new[]
+                 {
+                     Environment.GetFolderPath(Environment.SpecialFolder.StartMenu),
+                     Environment.GetFolderPath(Environment.SpecialFolder.CommonStartMenu),
+                 })
+        {
+            if (!Directory.Exists(root))
+            {
+                continue;
+            }
+
+            try
+            {
+                shortcutPaths.AddRange(Directory.EnumerateFiles(
+                    root,
+                    "*.lnk",
+                    StartMenuSearchOptions.Create()));
+            }
+            catch (Exception exception)
+            {
+                AppLog.Write("start-menu-enumeration-failed", $"{root}: {exception.Message}");
+            }
+        }
+
+        foreach (var shortcutPath in shortcutPaths.Distinct(StringComparer.OrdinalIgnoreCase))
         {
             try
             {
