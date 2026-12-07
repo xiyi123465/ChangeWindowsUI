@@ -104,6 +104,43 @@ public sealed class BrokerProcessTests
         Assert.Equal(broker.ProcessId, session.BrokerProcessId);
     }
 
+    [Fact]
+    public async Task Broker_returns_a_window_catalog_snapshot()
+    {
+        var pipeName = CreatePipeName();
+        await using var broker = await BrokerProcess.StartAsync(pipeName);
+        await using var client = new ShellBrokerClient(pipeName);
+        await client.ConnectAsync();
+
+        var response = await client.SendAsync(
+            BrokerMessageType.WindowSnapshot,
+            new { });
+        var snapshot = response.Payload.Deserialize<WindowSnapshotMessage>(
+            BrokerProtocol.SerializerOptions);
+
+        Assert.Equal(BrokerMessageType.WindowSnapshot, response.Type);
+        Assert.NotNull(snapshot);
+    }
+
+    [Fact]
+    public async Task Workspace_transaction_ignores_a_closed_window()
+    {
+        var pipeName = CreatePipeName();
+        await using var broker = await BrokerProcess.StartAsync(pipeName);
+        await using var client = new ShellBrokerClient(pipeName);
+        await client.ConnectAsync();
+
+        var response = await client.SendAsync(
+            BrokerMessageType.WorkspaceSwitch,
+            new WorkspaceSwitchMessage(1, [long.MaxValue], []));
+        var result = response.Payload.Deserialize<WorkspaceSwitchResult>(
+            BrokerProtocol.SerializerOptions);
+
+        Assert.Equal(BrokerMessageType.WorkspaceSwitch, response.Type);
+        Assert.True(result!.Succeeded);
+        Assert.Empty(result.MinimizedWindows);
+    }
+
     private static string CreatePipeName()
     {
         return $"{BrokerPipeNames.GetForCurrentUser()}.Test.{Guid.NewGuid():N}";

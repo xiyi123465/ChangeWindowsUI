@@ -1,12 +1,18 @@
 using System.Diagnostics;
 using System.IO.Pipes;
+using System.Text.Json;
+using ChangeWindowsUI.Broker.Windows;
 using ChangeWindowsUI.Core.Shell;
+using ChangeWindowsUI.Core.Workspaces;
 
 namespace ChangeWindowsUI.Broker;
 
 public static class BrokerRuntime
 {
     private static readonly DateTimeOffset StartedAt = DateTimeOffset.UtcNow;
+    private static readonly WindowsWindowCatalog WindowCatalog = new();
+    private static readonly WorkspaceTransactionExecutor WorkspaceExecutor = new();
+    private static readonly NativeWorkspaceWindowController WindowController = new();
 
     public static async Task<int> RunAsync(string[] args)
     {
@@ -114,8 +120,11 @@ public static class BrokerRuntime
                     request.RequestId),
                 BrokerMessageType.WindowSnapshot => BrokerEnvelope.Create(
                     BrokerMessageType.WindowSnapshot,
-                    new WindowSnapshotMessage(0, []),
+                    WindowCatalog.GetSnapshot(),
                     request.RequestId),
+                BrokerMessageType.WorkspaceSwitch => await SwitchWorkspaceAsync(
+                    request,
+                    cancellationToken),
                 BrokerMessageType.Shutdown => BrokerEnvelope.Create(
                     BrokerMessageType.Shutdown,
                     new BrokerErrorMessage("shutdown", "Broker shutdown accepted."),
@@ -146,6 +155,36 @@ public static class BrokerRuntime
     {
         await stream.WriteAsync(BrokerFrameCodec.Encode(envelope), cancellationToken);
         await stream.FlushAsync(cancellationToken);
+    }
+
+    private static async Task<BrokerEnvelope> SwitchWorkspaceAsync(
+        BrokerEnvelope request,
+        CancellationToken cancellationToken)
+    {
+        var message = request.Payload.Deserialize<WorkspaceSwitchMessage>(
+            BrokerProtocol.SerializerOptions);
+
+        if (message is null)
+        {
+            return BrokerEnvelope.Create(
+                BrokerMessageType.Error,
+                new BrokerErrorMessage("invalid-workspace-plan", "The workspace plan is empty."),
+                request.RequestId);
+        }
+
+        var result = await WorkspaceExecutor.ExecuteAsync(
+            new WorkspaceSwitchPlan(
+                message.Epoch,
+                string.Empty,
+                string.Empty,
+                message.WindowsToMinimize,
+                message.WindowsToRestore),
+            WindowController,
+            cancellationToken);
+        return BrokerEnvelope.Create(
+            result.Succeeded ? BrokerMessageType.WorkspaceSwitch : BrokerMessageType.Error,
+            result,
+            request.RequestId);
     }
 
     private static IDisposable? StartParentMonitor(

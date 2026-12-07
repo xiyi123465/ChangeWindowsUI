@@ -47,7 +47,23 @@ public sealed class ShellBrokerClient : IShellBrokerClient
 
         try
         {
-            await pipe.ConnectAsync(3000, cancellationToken);
+            using var connectTimeout = CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken);
+            connectTimeout.CancelAfter(TimeSpan.FromSeconds(10));
+
+            while (true)
+            {
+                try
+                {
+                    await pipe.ConnectAsync(500, connectTimeout.Token);
+                    break;
+                }
+                catch (TimeoutException) when (!connectTimeout.IsCancellationRequested)
+                {
+                    await Task.Delay(100, connectTimeout.Token);
+                }
+            }
+
             _pipe = pipe;
             _readCancellation = new CancellationTokenSource();
             _readTask = ReadLoopAsync(_readCancellation.Token);
